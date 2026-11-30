@@ -15,6 +15,7 @@ import escape  # noqa: E402
 import finale  # noqa: E402
 import hunt  # noqa: E402
 import rooms  # noqa: E402
+import reveal  # noqa: E402
 import story  # noqa: E402
 import storyboard  # noqa: E402
 from story import News  # noqa: E402
@@ -52,9 +53,13 @@ class TestEvents(unittest.TestCase):
     def test_finding_shouts_first_and_thinks_of_the_lure(self):
         beats = storyboard.beats(News(["Chirpy wants the yarn"], event=story.FOUND,
                                       want="ball of yarn"), icon=lambda name: ("icon", name))
-        self.assertEqual(beats[0].burst, "Found!")
-        self.assertEqual(beats[1].caption, "Chirpy wants\nthe yarn")
-        self.assertEqual(beats[1].thought, ("icon", "ball of yarn"))
+        # cd-342.53: a beat of nothing first, while it jumps out of hiding.
+        lead = beats[0]
+        self.assertFalse(lead.caption or lead.burst or lead.thought or lead.emanata)
+        self.assertEqual(lead.duration, reveal.LEAD_S)
+        self.assertEqual(beats[1].burst, "Found!")
+        self.assertEqual(beats[2].caption, "Chirpy wants\nthe yarn")
+        self.assertEqual(beats[2].thought, ("icon", "ball of yarn"))
 
     def test_bringing_one_home_adds_hearts(self):
         beats = storyboard.beats(News(["Chirpy follows you home!"], event=story.RETRIEVED))

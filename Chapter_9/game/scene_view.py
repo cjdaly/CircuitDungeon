@@ -5,9 +5,11 @@ hunt.Hunt.scene() says what the current room holds (story.Scene); SceneView draw
 it, in the middle of the panel where a tap lands on it (edge_gesture's centre
 disk):
 
-- a hiding critter peeks over its hiding spot, bobbing up and down, while the
-  spot rustles with wiggle lines -- you see something and want to tap it
-- once found, it stands in front of the spot, waiting for its lure
+- a hiding critter, small, peeks over its hiding spot, bobbing up and down,
+  while the spot rustles -- you see something and want to tap it (no wiggle
+  lines either side since cd-342.53: Chris couldn't tell what they meant)
+- found, it jumps out, shows as its big self, dances, and waits beside the
+  spot for its lure (reveal.py, cd-342.53)
 - a lure (or what hides it: a snowman, a dark room) sits in its room, bobbing
 - the item in hand shows bottom left
 - a critter following you home walks in behind you, by the edge you came in
@@ -30,9 +32,9 @@ import displayio
 
 import backdrop
 import clearance
-import comic
 import critter_candidates
 import finale
+import reveal
 import scene_art
 from finale_view import FinaleView
 from home_view import HomeView
@@ -47,19 +49,14 @@ _CRITTER_SCALE = 2  # the 32px nn sheet -> 64px
 _ART_PX = scene_art.TILE * _ART_SCALE  # 64
 
 # The middle object (spot or lure): 64x64, centred a little low, so a peeking
-# critter's head still sits inside the tap disk (centre 120, radius 60).
+# critter's head still sits inside the tap disk (centre 120, radius 60). Where
+# the critter hiding behind it, and found beside it, go: reveal.py.
 _MIDDLE_X = 120 - _ART_PX // 2  # 88
 _SPOT_Y = 112
 _LURE_Y = 92
-_WAIT_Y = 104  # a found critter, standing in front of its spot
-_PEEK_PX = 42  # how much of a hiding critter shows over its spot, at the top of a bob
-_PEEK_BOB_PX = 10
-_PEEK_PERIOD = 2.4  # s for one peek up and back down
 _RUSTLE_EVERY = 2.4  # s; the spot shakes for _RUSTLE_S of each
 _RUSTLE_S = 0.5
 _RUSTLE_STEP_S = 0.08
-_WIGGLE_X = (_MIDDLE_X - 34, _MIDDLE_X + _ART_PX + 2)  # wiggle lines either side
-_WIGGLE_Y = _SPOT_Y + 8
 _LURE_BOB_PX = 3
 _LURE_BOB_PERIOD = 1.6
 # A lure up on the Odd Corner's high shelf (story.SHELF): 1x and still, its
@@ -166,19 +163,12 @@ class SceneView:
             critter_palette.make_transparent(0)
         self._critter_sheet, self._critter_palette = critters, critter_palette
 
-        # Back to front: a peeking critter, its spot, wiggles, the lure, a found critter.
-        self._behind = displayio.Group(scale=_CRITTER_SCALE)
+        # Back to front: a peeking critter (small), its spot, the lure, a found
+        # critter (big).
+        self._behind = displayio.Group()
         self._spot_layer = displayio.Group(scale=_ART_SCALE, x=_MIDDLE_X, y=_SPOT_Y)
         self._spot = _art_grid(self._sheet, self._palette)
         self._spot_layer.append(self._spot)
-        self._wiggles = displayio.Group(scale=2)
-        self._wiggle_grids = []
-        wiggle_sheet, wiggle_palette = comic.glyph_sheet(("wiggle",))
-        for x in _WIGGLE_X:
-            grid = displayio.TileGrid(wiggle_sheet, pixel_shader=wiggle_palette,
-                                      x=x // 2, y=_WIGGLE_Y // 2)
-            self._wiggles.append(grid)
-            self._wiggle_grids.append(grid)
         self._lure_layer = displayio.Group(scale=_ART_SCALE, x=_MIDDLE_X, y=_LURE_Y)
         self._lure = _art_grid(self._sheet, self._palette)
         self._lure_layer.append(self._lure)
@@ -203,7 +193,7 @@ class SceneView:
         self._home = HomeView(self._sheet, self._palette, self._tile_of, critters,
                               critter_palette)
         self.group.append(self._home.group)
-        for layer in (self._behind, self._spot_layer, self._wiggles, self._lure_layer,
+        for layer in (self._behind, self._spot_layer, self._lure_layer,
                       self._front, self._held_layer, self._follow_layer):
             layer.hidden = True
             self.group.append(layer)
@@ -220,6 +210,7 @@ class SceneView:
         self._follower_frame = 0
         self._follow_from = None  # the edge a follower is walking in by
         self._spot_top = 0
+        self._revealing = False  # found just now: jumping out (reveal.reveal_at)
         self._shown_at = 0.0
         self._covers = None  # popup rects to keep out from under (avoid())
         self._dance = []  # (layer, (x, y) top-left it dances around)
@@ -238,19 +229,19 @@ class SceneView:
             self._spot[0] = self._tile_of[scene.spot]
             self._spot_top = _SPOT_Y + self._spot_tops.get(scene.spot, 0) * _ART_SCALE
 
-        self._pose = scene.pose if scene.critter is not None else None
+        pose = scene.pose if scene.critter is not None else None
+        self._revealing = self._pose == HIDING and pose is not None and pose != HIDING
+        self._pose = pose
         for layer in (self._behind, self._front):
             if len(layer):
                 layer.pop()
             layer.hidden = True
-        if self._pose is not None:
+        if pose is not None:
             self._critter_frame = _first_frame(scene.critter)
-            layer = self._behind if self._pose == HIDING else self._front
-            layer.append(self._critter)
-            layer.hidden = False
-            layer.x = _MIDDLE_X
-            layer.y = _WAIT_Y
-        self._wiggles.hidden = True
+            self._hold_critter(self._behind if pose == HIDING or self._revealing
+                               else self._front)
+            self._behind.x = reveal.HIDE_X
+            self._front.x, self._front.y = reveal.WAIT
 
         self._lure_layer.hidden = scene.lure is None
         if scene.lure is not None:
@@ -280,7 +271,7 @@ class SceneView:
         its usual top-left, and how big it's drawn."""
         out = []
         if self._pose is not None and self._pose != HIDING:
-            out.append((self._front, (_MIDDLE_X, _WAIT_Y, scene_art.TILE * _CRITTER_SCALE)))
+            out.append((self._front, reveal.WAIT + (reveal.BIG,)))
         if not self._follow_layer.hidden:
             out.append((self._follow_layer, (_FOLLOW_X, _FOLLOW_Y, _FOLLOW_SIZE)))
         return out
@@ -308,11 +299,35 @@ class SceneView:
             self._dance = []
             for layer, (x, y, _size) in dancers:
                 layer.x, layer.y = x, y
-                layer[0].flip_x = False
+                if len(layer):  # (a revealing critter isn't in its layer yet)
+                    layer[0].flip_x = False
             return
         spots, _stuck = clearance.plan_dance([home for _layer, home in dancers], self._covers)
         self._dance = [(layer, spot) for (layer, _home), spot in zip(dancers, spots)
                        if spot is not None]
+
+    def _hold_critter(self, layer):
+        """Put the critter in `layer` (behind the spot, or in front of it)."""
+        for other in (self._behind, self._front):
+            if other is not layer and len(other):
+                other.pop()
+                other.hidden = True
+        if not len(layer):
+            layer.append(self._critter)
+        layer.hidden = False
+
+    def _reveal(self, t):
+        """Found just now: out of the spot small, then big beside it, dancing."""
+        if t >= reveal.REVEAL_S:
+            self._revealing = False
+            self._hold_critter(self._front)
+            self._plan_dance()  # home, or clear of a popup that came up meanwhile
+            return
+        x, y, small, right = reveal.reveal_at(self._spot_top, t)
+        layer = self._behind if small else self._front
+        self._hold_critter(layer)
+        layer.x, layer.y = x, y
+        self._critter.flip_x = right
 
     def _follow(self, t):
         """The follower walks in by the edge you came through, then bounces
@@ -366,13 +381,13 @@ class SceneView:
         t = now - self._shown_at
         if self._pose is not None:
             self._critter[0] = self._critter_frame + int(t / _IDLE_FRAME_S) % 2
+            if self._revealing:
+                self._reveal(t)
             if self._pose == HIDING:
-                rise = 0.5 - 0.5 * math.cos(2 * math.pi * t / _PEEK_PERIOD)
-                self._behind.y = self._spot_top - _PEEK_PX + int(_PEEK_BOB_PX * (1 - rise))
+                self._behind.y = reveal.peek_y(self._spot_top, t)
                 rustling = (t % _RUSTLE_EVERY) < _RUSTLE_S
                 jiggle = (1 if int(t / _RUSTLE_STEP_S) % 2 else -1) if rustling else 0
                 self._spot_layer.x = _MIDDLE_X + jiggle
-                self._wiggles.hidden = not rustling
             else:
                 self._spot_layer.x = _MIDDLE_X
         else:
@@ -383,6 +398,8 @@ class SceneView:
             self._follower[0] = self._follower_frame + int(t / _HOP_FRAME_S) % 2
             self._follow(t)
         for layer, (x, y) in self._dance:
+            if self._revealing and layer is self._front:
+                continue  # it dances its own way first
             u = 2 * math.pi * (now - self._dance_at) / _DANCE_PERIOD
             layer.x = x + int(_DANCE_SWING_PX * math.sin(u))
             layer.y = y - int(_DANCE_HOP_PX * abs(math.sin(2 * u)))

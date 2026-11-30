@@ -10,7 +10,8 @@ turns it into the beats the BeatPlayer plays (beats.py):
   (escape.py), with the box still shut under the captions before it, and the
   finale's (finale.CUTSCENES), with their own shots under the captions before
   and after;
-- finding a critter shouts FOUND! first, with what it wants in a thought
+- finding a critter shouts FOUND! first -- after a beat of nothing while it
+  jumps out of hiding (reveal.LEAD_S) -- with what it wants in a thought
   bubble over the first caption; bringing one home adds hearts;
 - a critter heard from the next room (News.call) says its word last, in a
   balloon whose tail points at the exit it's through.
@@ -20,6 +21,7 @@ Pure data, no displayio, so it runs under desktop Python
 """
 import escape
 import finale
+import reveal
 from beats import Beat
 from rooms import DOWN, LEFT, RIGHT, UP
 from story import ESCAPE_SCENE, FOUND, RETRIEVED
@@ -90,7 +92,8 @@ def beats(news, icon=None):
     if news.event == FOUND:
         if shown and news.want is not None:
             shown[0].thought = icon(news.want) if icon is not None else news.want
-        shown.insert(0, Beat(burst=_FOUND_BURST))
+        shown[0:0] = [Beat(duration=reveal.LEAD_S),
+                       Beat(burst=_FOUND_BURST, burst_at=reveal.FOUND_AT)]
     elif news.event == RETRIEVED and shown:
         shown[0].emanata = _HEARTS
     if news.call is not None:

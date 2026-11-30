@@ -61,9 +61,10 @@ default.
    anywhere only moves it along**: it never walks you out of the room.
 3. **Play episode 1 by tapping the things in the middle of the screen.** The room
    name is at the top:
-   - Right three times → Sun Porch: Chirpy peeks over a potted plant, which
-     rustles. Tap her: `FOUND!`, then a thought bubble of the yarn she wants, and
-     the stuck door up from the Dining Room creaks open.
+   - Right three times → Sun Porch: Chirpy, small, peeks over a potted plant,
+     which rustles. Tap her: she jumps out, pops to full size, lands beside the
+     plant and dances under a `FOUND!` up top, then a thought bubble of the yarn
+     she wants, and the stuck door up from the Dining Room creaks open.
    - Left twice → Dining Room, up → Sewing Nook: the yarn bobs in the middle. Tap
      it, and its icon moves to the bottom left: you're holding it.
    - Down, right, right → Sun Porch: tap Chirpy again (hearts), and she hops

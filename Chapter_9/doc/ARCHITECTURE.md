@@ -81,6 +81,8 @@ scene_view.py  SceneView    what's in the room: critters, lures, props, cutscene
   home_view.py              the Living Room's presents, the escape shots
   finale_view.py            the finale's shots
   walk.py                   critter walking motion; a follower coming in (cd-342.50)
+  reveal.py                 a hiding critter's peek, and its jump out when found
+                            (cd-342.53)
 room_banner.py              the room name
 comic.py  Stage             caption, balloon, thought bubble, burst, emanata, ink ring
   comic_shapes.py, comic_fonts.py

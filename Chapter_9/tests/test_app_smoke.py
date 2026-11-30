@@ -241,14 +241,15 @@ class _Run:
                  and lb.anchored_position not in ((120, 50), (120, 120))]
         return " ".join(lines)
 
-    def burst(self):
-        words = [lb.text for lb in self.visible_labels() if lb.anchored_position == (120, 120)]
+    def burst(self, at=(120, 120)):
+        """A burst's word, at the middle of the panel unless `at` says (Beat.burst_at)."""
+        words = [lb.text for lb in self.visible_labels() if lb.anchored_position == at]
         return words[0] if words else None
 
     def holding(self):
-        """Whether the held-item icon is showing (scene_view's 7th layer, after home)."""
+        """Whether the held-item icon is showing (scene_view's 6th layer, after home)."""
         layers = self.nav_group[2][0]  # the scene: SceneView's group
-        return not layers[6].hidden
+        return not layers[5].hidden
 
     def scene_x(self):
         return self.nav_group[2].x
@@ -469,10 +470,12 @@ class TestEpisodeOne(unittest.TestCase):
     def test_cat_without_yarn_says_what_it_wants(self):
         r = _Run(
             windows=_taps(_RIGHT_EDGE, _RIGHT_EDGE, _RIGHT_EDGE, _CENTER),
-            seconds=_after_taps(4, wait=0.5),
+            seconds=_after_taps(4, wait=0.5 + 0.8),  # after reveal.LEAD_S: it jumps out first
         )
+        import reveal
+
         self.assertEqual(r.room(), "SUN PORCH")
-        self.assertEqual(r.burst(), "FOUND!")
+        self.assertEqual(r.burst(at=reveal.FOUND_AT), "FOUND!")
 
     def test_messages_play_in_sequence(self):
         r = _Run(

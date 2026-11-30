@@ -181,7 +181,9 @@ over the room's colour key — not a map you walk around in.
   label at the top (y=50), and the middle shows what's in the room to tap
   (`scene_view.py`, art in `scene_art.py`, 16x16 drawn at 4x like the critters):
   each critter peeks over its hiding spot (potted plant, snowy bush, cardboard
-  box, leaf pile, chimney) while the spot rustles; found, it stands in front;
+  box, leaf pile, chimney) while the spot rustles; found, it stands in front
+  (since `cd-342.53`: it hides small, at 1x, and found it jumps out, pops to
+  2x, lands beside the spot and dances -- `reveal.py`);
   lures bob in their rooms; the item in hand sits bottom left, a critter
   following you home hops bottom right. No room backdrops yet — the black ink
   outlines are lost on the dark background until they land.
@@ -203,8 +205,9 @@ over the room's colour key — not a map you walk around in.
 - **First visit:** iris in, then 1–2 captions of story/flavour. **Revisits:**
   iris in, location caption only.
 - **A hiding critter** is never fully visible: a tail sticking out from
-  behind the log, eyes glowing in the dark, a bush with wiggle lines.
-  Tap it -> `FOUND!` burst -> the critter pops out -> thought bubble.
+  behind the log, eyes glowing in the dark, a bush that rustles (no wiggle
+  lines: Chris couldn't tell what they meant, `cd-342.53`). Tap it -> the
+  critter jumps out and pops big -> `FOUND!` burst -> thought bubble.
 - **Home again:** back under the tree, the critter hops in, the lid drops,
   a bow appears: `SPARKY'S HOME!`
 

@@ -200,14 +200,21 @@ def scenes():
     yield "09_found_burst", s.at(0.1)
     yield "10_found_thought", s.at(1.0)
 
-    # Every other episode's hiding spot (at the top of a peek) and lure.
-    for species in ORDER[1:]:
-        s = Session(species)
+    # Every episode's critter hiding (small, at the top of a peek), and the
+    # reveal when it's found (cd-342.53): out small, big beside its spot, its
+    # dance -- under the beats the game plays (FOUND!, then its thought) -- and
+    # waiting. Then every other episode's lure.
+    for species in ORDER:
+        s = Session(species).skip()
         episode = s.hunt.episode
         s.jump(episode.hide_room)
         yield "{}_hiding".format(species), s.at(1.2)
-        s.tap()
-        yield "{}_found".format(species), s.at(0.1)
+        s.tap(show_messages=True)
+        for i, t in enumerate((0.15, 0.25, 0.2, 0.25, 0.3, 0.4, 0.5)):
+            yield "{}_reveal_{}".format(species, i), s.at(t)
+        yield "{}_found".format(species), s.at(1.5)
+        if species == ORDER[0]:
+            continue
         s.hunt._found = False  # back to "not found yet", to see the locked lure
         s.hunt._locked = episode.unlock is not None
         if not (episode.unlock and episode.unlock.blocked_exit):

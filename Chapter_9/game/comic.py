@@ -181,12 +181,14 @@ class _Thought:
     _CLOUD = ((-20, -8, 22), (20, -8, 22), (-20, 12, 20), (20, 12, 20), (0, 0, 32))
     _TRAIL_R = (7, 4)
     # Where the cloud can go, best first (cd-342.46): its middle, and its trail's
-    # two circles from there, pointing back at the thinker -- above a critter in
-    # the middle, or beside one that has danced off to the other side.
+    # two circles from there, pointing back at the thinker -- a found critter,
+    # standing right of its hiding spot (reveal.WAIT, cd-342.53): beside it on
+    # the left, up and to its left, or over it. Each trail stops short of it
+    # (by clearance.DANCE_MARGIN), or it would dance off out from under.
     SPOTS = (
-        ((_THOUGHT_X, _THOUGHT_Y), ((6, 44), (12, 58))),
-        ((172, 146), ((-52, 8), (-64, 12))),
-        ((68, 146), ((52, 8), (64, 12))),
+        ((68, 146), ((46, -6), (58, -12))),
+        ((82, 82), ((32, 22), (42, 30))),
+        ((170, 62), ((-2, 34), (-4, 42))),
     )
 
     def __init__(self, parent):
