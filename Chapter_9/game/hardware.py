@@ -152,8 +152,15 @@ def init_touch(i2c):
 # Deep idle (power.py, cd-342.28). 48 MHz is the lowest clock that still reads
 # the IMU quickly (~4ms): at 24 MHz a read took ~140ms on ws-1, and 12 MHz is
 # refused. The low-power accel rate needs the gyro off.
+# A light sleep (CircuitPython 11, .doze) reads nothing while it's down, so it
+# can go lower: CP11's RP2350 light sleep waits in WFI with the clocks running,
+# and at 150 MHz it drew ~1.3-1.7x CP10's 48 MHz polling deep idle (ws-2,
+# 2026-11-26, cd-342.30). 18 MHz is the lowest beta.0 accepts (16 and 12 are
+# refused); light sleep works there. wake() brings the full clock back before
+# it touches the IMU.
 _FULL_CLOCK = 150_000_000
 _IDLE_CLOCK = 48_000_000
+_DOZE_CLOCK = 18_000_000
 _GC9A01A_SLPIN, _GC9A01A_SLPOUT = 0x10, 0x11
 _GC9A01A_DISPOFF, _GC9A01A_DISPON = 0x28, 0x29
 
@@ -198,8 +205,9 @@ class DevicePower:
 
     With the `alarm` module (CircuitPython 11+) and LIGHT_SLEEP = "1" in
     settings.toml, deep idle is a true light sleep that the IMU's wake-on-motion
-    pin ends (.can_doze, .doze()). Otherwise the CPU clock drops and app.py
-    polls the accelerometer instead.
+    pin ends (.can_doze, .doze()), at the lowest clock the firmware takes.
+    Otherwise the CPU clock drops to 48 MHz and app.py polls the accelerometer
+    instead.
     """
 
     def __init__(self, display, gestures):
@@ -214,16 +222,17 @@ class DevicePower:
         bus.send(_GC9A01A_SLPIN, b"")
         if self.can_doze:
             self._imu_guarded(self._wake_on_motion, True)
+            microcontroller.cpu.frequency = _DOZE_CLOCK
         else:
             self._imu_guarded(self._set_rate, _QMI_ACCEL_8G_LP21)
             microcontroller.cpu.frequency = _IDLE_CLOCK
         self._gestures.reset()
 
     def wake(self):
+        microcontroller.cpu.frequency = _FULL_CLOCK
         if self.can_doze:
             self._imu_guarded(self._wake_on_motion, False)
         else:
-            microcontroller.cpu.frequency = _FULL_CLOCK
             self._imu_guarded(self._set_rate, _QMI_ACCEL_8G_125HZ)
         self._gestures.reset()
         bus = self._display.bus
