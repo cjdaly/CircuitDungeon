@@ -234,7 +234,9 @@ module ornament_backplate() {
     }
 }
 
-ornament_backplate();
+// button_extender_ornament.scad sets as_include_ornament=true to reuse the
+// bore params + d2d() without rendering the plate
+if (is_undef(as_include_ornament) || !as_include_ornament) ornament_backplate();
 
 /* ============================ sanity echoes ============================= */
 
