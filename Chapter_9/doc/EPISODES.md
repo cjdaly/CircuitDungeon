@@ -206,6 +206,30 @@ Rules that follow from this:
 - **Santa's cookies:** the joke is still optional. Tapping that plate gets
   `THOSE ARE FOR SANTA!`.
 
+### 6a. After the ending: the post-game (`cd-342.54`, BUILT 2026-12-01)
+
+Chris's playtest (2026-12-01): the game doesn't stop at MERRY CHRISTMAS. A
+caption says `KEEP EXPLORING! FIND PRESENTS!` and play goes on until reset
+(`game/postgame.py`, `Hunt` stage `POSTGAME`).
+
+- **The whole house is open.** The Laundry Room, Pond and Cave, which no
+  episode opens, show up for the first time here.
+- **Presents:** 3 hidden at once, only in rooms 3 or more moves from the tree
+  (15 rooms). One stands on the floor in the middle of its room, in one of the
+  critters' wrappings. Tap it: it opens, a treat rises out, `YUM!`, and a
+  caption counts it (`A CANDY CANE!`, then `3 CANDY CANES!`). Another present
+  is hidden somewhere else. Presents make **no sound**: you find them by walking
+  (Chris).
+- **Treats:** candy cane (most), snowman cookie, gingerbread man. Tapping at
+  the tree lists your haul.
+- **Critters wandering through:** about 1 room in 6, a critter comes in by one
+  exit, hops about, and leaves by another, with `<NAME> LOOKS FOR <THING>!`.
+  Each critter has several things it looks for (`postgame.LOOKING_FOR`), and now
+  and then it's presents, like you. Never in a room with a present, never at the
+  tree (everyone's on their boxes), never in a dead end (no other way out),
+  never the same critter twice running, and Acorn never looks for acorns.
+- The haul lives in RAM only (`cd-342.23`): a reset starts the game again.
+
 ## 7. Data model sketch (for the beads)
 
 - **`rooms.py`:** the graph stays the single truth. `World` gains an

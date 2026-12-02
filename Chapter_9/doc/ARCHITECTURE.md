@@ -68,7 +68,9 @@ hunt.py      Hunt           the playable loop: start, entered, tapped, bumped ->
                             news(messages) and scene() report them as story.py's data
 story.py                    what passes from the model to the views: Scene, News, Escape,
                             and the names they use (events, box states, poses)
-scene_art.py                names of lures, hiding spots and props
+scene_art.py                names of lures, hiding spots, props and treats
+postgame.py                 after the ending: presents, treats, critters wandering
+                            through (cd-342.54)
 
 -- from what happened to what's shown --
 storyboard.py               News -> comic beats: captions, FOUND!, hearts, cutscenes

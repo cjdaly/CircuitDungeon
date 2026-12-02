@@ -13,6 +13,8 @@ turns it into the beats the BeatPlayer plays (beats.py):
 - finding a critter shouts FOUND! first -- after a beat of nothing while it
   jumps out of hiding (reveal.LEAD_S) -- with what it wants in a thought
   bubble over the first caption; bringing one home adds hearts;
+- opening a present after the ending (cd-342.54) shouts YUM! beside the treat
+  rising out of it, over the caption that counts it;
 - a critter heard from the next room (News.call) says its word last, in a
   balloon whose tail points at the exit it's through.
 
@@ -24,10 +26,12 @@ import finale
 import reveal
 from beats import Beat
 from rooms import DOWN, LEFT, RIGHT, UP
-from story import ESCAPE_SCENE, FOUND, RETRIEVED
+from story import ESCAPE_SCENE, FOUND, OPENED, RETRIEVED
 
 _FOUND_BURST = "Found!"
 _BONK_BURST = "Bonk!"
+_YUM_BURST = "Yum!"
+_YUM_AT = (52, 112)  # left of the treat rising out of its present (scene_view)
 # Hearts either side of a critter that's coming home with you (screen px).
 _HEARTS = (("heart", 56, 92), ("heart", 152, 92))
 
@@ -96,6 +100,8 @@ def beats(news, icon=None):
                        Beat(burst=_FOUND_BURST, burst_at=reveal.FOUND_AT)]
     elif news.event == RETRIEVED and shown:
         shown[0].emanata = _HEARTS
+    elif news.event == OPENED and shown:
+        shown[0].burst, shown[0].burst_at = _YUM_BURST, _YUM_AT
     if news.call is not None:
         word, direction = news.call
         shown.append(Beat(speech=word, tail=_CALL_TAILS[direction]))

@@ -24,6 +24,8 @@ class Settings:
         # Review switches: every room open; start at the finale. Never on a gift.
         self.open_all_rooms = getenv("OPEN_ALL_ROOMS") in _YES
         self.finale_now = getenv("FINALE_NOW") in _YES
+        # ...or past it, hunting presents (cd-342.54).
+        self.postgame_now = getenv("POSTGAME_NOW") in _YES
         # Diagnostic: print every stroke (touch_log.py).
         self.touch_log = getenv("TOUCH_LOG") in _YES
 

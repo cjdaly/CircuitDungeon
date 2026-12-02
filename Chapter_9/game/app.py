@@ -125,7 +125,9 @@ class Game:
         world.open_all = settings.open_all_rooms
         roster = make_roster()
         hunt = Hunt(world, roster, player=settings.player, difficulty=settings.difficulty)
-        if settings.finale_now:
+        if settings.postgame_now:
+            hunt.skip_to_postgame()
+        elif settings.finale_now:
             hunt.skip_to_finale()
         tracker = edge_gesture.EdgeGestureTracker(width, height)
         self._game = GameScreen(nav, world, hunt, tracker, self._tlog, width, height)
@@ -166,7 +168,8 @@ class Game:
             world.current, settings.player, getattr(nav, "art_set", None),
             self._game.hunt.difficulty,
             ("  OPEN_ALL_ROOMS" if world.open_all else "")
-            + ("  FINALE_NOW" if settings.finale_now else ""),
+            + ("  FINALE_NOW" if settings.finale_now else "")
+            + ("  POSTGAME_NOW" if settings.postgame_now else ""),
             gc.mem_free(), tag_note))
 
     def tick(self):

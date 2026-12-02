@@ -71,6 +71,10 @@ NAMES = (
     'present open',
     'lid',
     'present tipped',
+    # The post-game's treats, out of the presents (cd-342.54, postgame.TREATS).
+    'candy cane',
+    'snowman cookie',
+    'gingerbread man',
 )
 
 # Where each episode's critter hides (episodes.Episode.hide_room -> art).

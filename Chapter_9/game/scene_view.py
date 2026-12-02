@@ -17,6 +17,9 @@ disk):
   (cd-342.50)
 - in the finale, the whole parade of critters trailing round the bottom, and
   the finale's cutscene shots (finale_view.py)
+- after it (cd-342.54): a present on the floor in the middle of the room, which
+  opens with its treat rising out; and now and then a critter wandering
+  through, in by one edge, hopping about, out by another
 
 Everything is built once and shown/hidden or moved, never re-created, so a room
 change allocates nothing (the cd-yl4 Label-churn lesson). The pictures come
@@ -39,7 +42,7 @@ import scene_art
 from finale_view import FinaleView
 from home_view import HomeView
 from story import BOX_HOME, HIDING, SHELF
-from walk import bob, come_in
+from walk import bob, come_in, go_out
 
 OBJECTS = scene_art.OBJECTS
 CRITTERS = scene_art.CRITTERS
@@ -86,6 +89,19 @@ _COME_IN_S = 1.2  # from the edge to the middle
 _WANDER_PX = 18  # then side to side about the middle (clear of the held item)...
 _WANDER_PERIOD = 2.4
 _WANDER_HOP_PX = 7  # ...in bounces
+
+# The post-game (cd-342.54): a present stands on the floor where a hiding spot
+# would; opened, its treat rises out of it (from behind its front) and bobs.
+_PRESENT_Y = _SPOT_Y
+_TREAT_FROM_Y, _TREAT_Y = _PRESENT_Y + 16, _PRESENT_Y - 36
+_TREAT_RISE_S = 0.45
+_TREAT_BOB_PX = 3
+# A critter wandering through: in, about the middle, out again (then gone).
+_VISIT_IN_S = 1.2
+_VISIT_STAY_S = 3.2
+_VISIT_OUT_S = 1.4
+# ...and a caption keeps off both more than off the room's other things.
+_POSTGAME_WEIGHT = 3
 
 # A critter out in the open dances clear of a caption or thought bubble rather
 # than sit under it (cd-342.46): side to side, a hop on each step.
@@ -190,11 +206,24 @@ class SceneView:
         self._follower = _critter_grid(critters, critter_palette)
         self._follow_layer.append(self._follower)
 
+        # The post-game: the treat behind its present, and a critter passing through.
+        self._treat_layer = displayio.Group(scale=_ART_SCALE, x=_MIDDLE_X, y=_TREAT_Y)
+        self._treat = _art_grid(self._sheet, self._palette)
+        self._treat_layer.append(self._treat)
+        self._present_layer = displayio.Group(scale=_ART_SCALE, x=_MIDDLE_X, y=_PRESENT_Y)
+        self._present = _art_grid(self._sheet, self._palette)
+        self._present_layer.append(self._present)
+        self._visit_layer = displayio.Group(x=_FOLLOW_X, y=_FOLLOW_Y)
+        self._visitor = _critter_grid(critters, critter_palette)
+        self._visit_layer.append(self._visitor)
+
         self._home = HomeView(self._sheet, self._palette, self._tile_of, critters,
                               critter_palette)
         self.group.append(self._home.group)
+        # The post-game's go last: nothing else is in a room by then.
         for layer in (self._behind, self._spot_layer, self._lure_layer,
-                      self._front, self._held_layer, self._follow_layer):
+                      self._front, self._held_layer, self._follow_layer,
+                      self._treat_layer, self._present_layer, self._visit_layer):
             layer.hidden = True
             self.group.append(layer)
         self._finale = FinaleView(self._sheet, self._palette, self._tile_of, critters,
@@ -215,6 +244,11 @@ class SceneView:
         self._covers = None  # popup rects to keep out from under (avoid())
         self._dance = []  # (layer, (x, y) top-left it dances around)
         self._dance_at = 0.0
+        self._treat_shown = None  # the treat rising out of its present, and since when
+        self._treat_at = 0.0
+        self._visit = None  # story.Scene.visitor being walked, and since when
+        self._visit_at = 0.0
+        self._visitor_frame = 0
 
     def show(self, scene, now=0.0):
         """Show a story.Scene: call it whenever the room or what's in it changes."""
@@ -263,8 +297,70 @@ class SceneView:
             self._follower_frame = _first_frame(scene.follower)
         self._follow_from = scene.follower_from
         self._critter.flip_x = self._follower.flip_x = False
+        self._show_postgame(scene, now)
         self._plan_dance()
         self.update(now)
+
+    def _show_postgame(self, scene, now):
+        """The present here, its treat, and who's wandering through (cd-342.54)."""
+        self._present_layer.hidden = scene.present is None
+        if scene.present is not None:
+            palette = self._home.palette(scene.present)
+            if self._present.pixel_shader is not palette:
+                self._present.pixel_shader = palette
+            self._present[0] = self._tile_of["present open" if scene.treat else "present"]
+        self._treat_layer.hidden = scene.treat is None
+        if scene.treat != self._treat_shown:
+            self._treat_shown, self._treat_at = scene.treat, now
+            if scene.treat is not None:
+                self._treat[0] = self._tile_of[scene.treat]
+                self._treat_layer.y = _TREAT_FROM_Y
+        if scene.visitor is not self._visit:  # the same one again: it walks on
+            self._visit, self._visit_at = scene.visitor, now
+            self._visit_layer.hidden = scene.visitor is None
+            if scene.visitor is not None:
+                self._visitor_frame = _first_frame(scene.visitor[0])
+                self._wander_through(0.0)
+
+    def _rise_treat(self, now):
+        t = now - self._treat_at
+        if t < _TREAT_RISE_S:
+            u = t / _TREAT_RISE_S
+            u = 1 - (1 - u) * (1 - u)
+            self._treat_layer.y = int(_TREAT_FROM_Y + (_TREAT_Y - _TREAT_FROM_Y) * u)
+        else:
+            self._treat_layer.y = _TREAT_Y - bob(t, _LURE_BOB_PERIOD, _TREAT_BOB_PX)
+
+    def _wander_through(self, t):
+        """The visitor, `t` s after the room appeared: in by one edge, bouncing
+        about the middle, out by another, then gone."""
+        layer, sprite = self._visit_layer, self._visitor
+        _sprite_id, way_in, way_out = self._visit
+        sprite[0] = self._visitor_frame + int(t / _HOP_FRAME_S) % 2
+        home = (_FOLLOW_X, _FOLLOW_Y)
+        if t < _VISIT_IN_S:
+            x, y, _moving = come_in(way_in, home, t, _VISIT_IN_S,
+                                    size=_FOLLOW_SIZE, back=_FOLLOW_BACK_Y)
+            layer.x, layer.y = x, y - bob(t, _HOP_FRAME_S, _FOLLOW_HOP_PX)
+            sprite.flip_x = x < _FOLLOW_X  # the sprites face left
+            return
+        t -= _VISIT_IN_S
+        u = 2 * math.pi * t / _WANDER_PERIOD
+        if t < _VISIT_STAY_S:
+            layer.x = _FOLLOW_X + int(_WANDER_PX * math.sin(u))
+            layer.y = _FOLLOW_Y - bob(t, _WANDER_PERIOD / 4, _WANDER_HOP_PX)
+            sprite.flip_x = math.cos(u) > 0
+            return
+        # Out from where its wander left it (worked out, not remembered: a
+        # caption being drawn can swallow the frame it got there).
+        start = (_FOLLOW_X + int(_WANDER_PX * math.sin(2 * math.pi * _VISIT_STAY_S
+                                                       / _WANDER_PERIOD)), _FOLLOW_Y)
+        x, y, gone = go_out(way_out, start, t - _VISIT_STAY_S, _VISIT_OUT_S,
+                            size=_FOLLOW_SIZE, back=_FOLLOW_BACK_Y)
+        layer.hidden = gone
+        layer.x, layer.y = x, y - bob(t, _HOP_FRAME_S, _FOLLOW_HOP_PX)
+        if x != start[0]:
+            sprite.flip_x = x > start[0]
 
     def _dancers(self):
         """(layer, (x, y, size)): each critter out in the open and showing, at
@@ -282,8 +378,20 @@ class SceneView:
 
     def keep_clear(self):
         """Screen rects of what's drawn that a caption should keep off -- all of
-        it but the critters out in the open, who dance clear instead."""
-        return clearance.things_in(self.group, skip=[layer for layer, _home in self._dancers()])
+        it but the critters out in the open, who dance clear instead. The
+        post-game's treat and visitor move, so they count where they'll be: the
+        treat risen out of its present, the visitor anywhere on its wander."""
+        skip = [layer for layer, _home in self._dancers()]
+        skip += [self._treat_layer, self._visit_layer]
+        rects = clearance.things_in(self.group, skip=skip)
+        if not self._treat_layer.hidden:
+            rects.append(((_MIDDLE_X, _TREAT_Y, _MIDDLE_X + _ART_PX, _TREAT_Y + _ART_PX),
+                          _POSTGAME_WEIGHT))
+        if not self._visit_layer.hidden:
+            rects.append(((_FOLLOW_X - _WANDER_PX, _FOLLOW_Y - _WANDER_HOP_PX,
+                           _FOLLOW_X + _FOLLOW_SIZE + _WANDER_PX, _FOLLOW_Y + _FOLLOW_SIZE),
+                          _POSTGAME_WEIGHT))
+        return rects
 
     def avoid(self, covers, now):
         """Popups are up over `covers` (rects), or none (None): a critter out in
@@ -397,6 +505,10 @@ class SceneView:
         if not self._follow_layer.hidden:
             self._follower[0] = self._follower_frame + int(t / _HOP_FRAME_S) % 2
             self._follow(t)
+        if not self._treat_layer.hidden:
+            self._rise_treat(now)
+        if not self._visit_layer.hidden:
+            self._wander_through(now - self._visit_at)
         for layer, (x, y) in self._dance:
             if self._revealing and layer is self._front:
                 continue  # it dances its own way first

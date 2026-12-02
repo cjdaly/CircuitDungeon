@@ -203,6 +203,10 @@ class HomeView:
                 sitter.hide()
         self._draw_shot(0.0)
 
+    def palette(self, species):
+        """scene_art's palette in this critter's wrapping (the post-game's presents)."""
+        return self._palettes[species]
+
     def slot_of(self, species):
         """Which present is this critter's (an index into SLOTS), or None."""
         return self._species_slot.get(species)

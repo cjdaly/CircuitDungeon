@@ -22,6 +22,7 @@ ESCAPED = "escaped"  # an episode began: play the escape (News.escape)
 BURST = "burst"  # the finale began: every box popped
 TOWER = "tower"  # the parade reached the batteries
 CHARGED = "charged"  # home with the batteries: the ending
+OPENED = "opened"  # the post-game: a present opened, a treat inside (cd-342.54)
 
 # The escape cutscene, as named in News.cutscenes (escape.py); the rest are
 # finale.CUTSCENES's.
@@ -60,11 +61,16 @@ class Scene:
         bottom of the tower first
     held: the item in hand
     boxes: under the tree (HOME only), ((species, BOX_*, sprite id), ...) in CAST order
+    present: the post-game's present here, by its wrapping (a scene_art.BOX_COLORS
+        key), in the middle of the room (cd-342.54)
+    treat: ...opened just now, and this (scene_art name) popped out of it
+    visitor: a critter wandering through (post-game): (sprite id, edge in, edge
+        out). The same tuple until you leave, so a tap doesn't replay its walk.
     """
 
     def __init__(self, spot=None, critter=None, pose=None, lure=None, follower=None,
                  held=None, boxes=None, lure_at=None, parade=None, follower_from=None,
-                 homecoming=None):
+                 homecoming=None, present=None, treat=None, visitor=None):
         self.spot = spot
         self.critter = critter
         self.pose = pose
@@ -76,6 +82,9 @@ class Scene:
         self.homecoming = homecoming
         self.held = held
         self.boxes = boxes
+        self.present = present
+        self.treat = treat
+        self.visitor = visitor
 
 
 class Escape:

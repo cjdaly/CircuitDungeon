@@ -16,7 +16,8 @@ three cheap things layered together (see doc/CRITTERS.md, *Showing movement*):
 Pure logic, no displayio/board imports -- runs under plain desktop Python
 (see tests/test_walk.py). Used by critter_demo.py's walk mode now; meant to
 be reused when critters really move around rooms. come_in() is a follower
-walking in behind you (scene_view, cd-342.50).
+walking in behind you (scene_view, cd-342.50); go_out() is the post-game's
+wandering critter leaving again (cd-342.54).
 """
 import math
 
@@ -94,6 +95,26 @@ def come_in(edge, home, t, seconds, size=64, width=240, back=None):
     u = min(max(t / seconds, 0.0), 1.0)
     u = 1 - (1 - u) * (1 - u)
     return int(sx + (hx - sx) * u), int(sy + (hy - sy) * u), t < seconds
+
+
+def go_out(edge, start, t, seconds, size=64, width=240, back=None):
+    """come_in() backwards: from `start` (top-left) out by `edge`, speeding up
+    as it goes, gone at `seconds`. By UP with `back` given, it walks to the
+    back of the room, where the floor meets the wall, and is gone there.
+    Returns (x, y, gone)."""
+    sx, sy = start
+    ex, ey = sx, sy
+    if edge == LEFT:
+        ex = -size
+    elif edge == RIGHT:
+        ex = width
+    elif edge == UP:
+        ey = -size if back is None else back
+    elif edge == DOWN:
+        ey = width
+    u = min(max(t / seconds, 0.0), 1.0)
+    u = u * u
+    return int(sx + (ex - sx) * u), int(sy + (ey - sy) * u), t >= seconds
 
 
 def bob(now, step_period, px):

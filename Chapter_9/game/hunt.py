@@ -25,7 +25,9 @@ tests/test_hunt.py).
 After the last episode comes the finale (cd-342.6, doc/EPISODES.md sec 6):
 every critter bursts out again (PARADE), you lead them to the Odd Corner where
 they stack up and get the batteries (CARRYING), and bringing them home ends the
-game (DONE).
+story. Then the post-game (POSTGAME, cd-342.54, postgame.py) runs until reset:
+presents hidden in far rooms to find and open for treats, and critters now and
+then wandering through. (DONE is only a game with no episodes at all.)
 """
 import episodes
 import finale
@@ -33,13 +35,14 @@ from critters import CAST, HIDING as CRITTER_HIDING, HOME, IN_BOX, LOOSE, RETURN
 from scene_art import HIDING_SPOTS
 # What the hunt reports (story.py), named here too for the hunt's tests.
 from story import (BOX_CLOSED, BOX_EMPTY, BOX_HOME, BURST, CHARGED, ESCAPE_SCENE,  # noqa: F401
-                   ESCAPED, FOUND, HIDING, RETRIEVED, SHELF, TOOK, TOWER, WAITING, Escape,
-                   News, Scene)
+                   ESCAPED, FOUND, HIDING, OPENED, RETRIEVED, SHELF, TOOK, TOWER, WAITING,
+                   Escape, News, Scene)
 
 HUNTING = "hunting"
 GOING_HOME = "going_home"
 PARADE = "parade"  # the finale: everyone loose, following you to the Odd Corner
 CARRYING = "carrying"  # ...and back to the tree with the batteries
+POSTGAME = "postgame"  # after the ending: presents to find, until reset
 DONE = "done"
 
 # The tower, bottom to top: the biggest critters underneath.
@@ -60,7 +63,10 @@ _SHORT_ITEM = {"ball of yarn": "yarn", "squeaky ball": "ball"}
 
 class Hunt:
     def __init__(self, world, roster, order=None, player=None,
-                 difficulty=episodes.DEFAULT_DIFFICULTY):
+                 difficulty=episodes.DEFAULT_DIFFICULTY, rng=None):
+        if rng is None:
+            import random as rng
+        self._rng = rng  # the post-game's picks: random(), choice()
         self._world = world
         self.difficulty = difficulty  # episodes.EASY / MEDIUM / HARD: how the clues help
         self._here = world.current  # the room before this move
@@ -83,10 +89,17 @@ class Hunt:
         self.escape = None  # Escape, the last critter to get out
         self.call = None  # (word, direction): MEDIUM's critter, heard through that exit
         self.cutscenes = ()  # ((message index, cutscene name), ...) for the last messages
+        self.presents = None  # postgame.Presents, once the post-game starts
+        self._opened = None  # (wrapping, treat): the present just opened here
+        self._cameo = None  # (sprite, edge in, edge out): who's wandering through
+        self._cameo_critter = None  # ...and the last one to, not picked twice running
+        self._postgame_now = False  # review switch: start() goes straight there
 
     def start(self):
         """Begin the game. Returns the first escape's messages."""
         self._quiet()
+        if self._postgame_now:
+            return self._begin_postgame()
         return self._start_next_episode(lead=0)
 
     def _quiet(self):
@@ -147,6 +160,25 @@ class Hunt:
                 critter.try_retrieve(HOME, (critter.preferred_item,))
         self._next = len(self._order)
 
+    def skip_to_postgame(self):
+        """Review switch (settings.toml POSTGAME_NOW): the story's over, so
+        start() goes straight to hunting for presents."""
+        self.skip_to_finale()  # every critter home and on its box
+        self._postgame_now = True
+
+    def _begin_postgame(self):
+        """After the ending: hide the presents (none at the tree, where you are).
+        postgame.py is only loaded now: the story never needs it (~RAM)."""
+        import postgame
+        import scene_art
+
+        self.stage = POSTGAME
+        self._world.set_gate(None)
+        self.presents = postgame.Presents(
+            postgame.far_rooms(self._world, HOME), self._rng, scene_art.BOX_COLORS)
+        self.presents.fill(avoid=self._world.current)
+        return [postgame.KEEP_EXPLORING]
+
     def _begin_finale(self, lead):
         for critter in self._critters.values():
             critter.burst()
@@ -184,7 +216,7 @@ class Hunt:
             self.cutscenes += ((2, finale.LIFTOFF_SCENE),)
             messages += ["And look...", "{} can fly!".format(flier.name)]
         messages += ["Only crumbs on Santa's plate!", "And a note...", "THANKS! NICE ROBOTS!"]
-        return messages + self._merry_christmas()
+        return messages + self._merry_christmas() + self._begin_postgame()
 
     def _merry_christmas(self):
         if self._player:
@@ -211,6 +243,8 @@ class Hunt:
         for direction, dest in self._world.get(room).exits.items():
             if dest == came_from:
                 self._came_by = direction
+        if self.stage == POSTGAME:
+            return self._wander_in(room)
         if self.stage == PARADE:
             return self._reached_batteries() if room == episodes.ODD_CORNER else []
         if self.stage == CARRYING:
@@ -249,6 +283,8 @@ class Hunt:
         boxes = self._boxes() if room == HOME else None
         if self.stage == DONE:
             return Scene(boxes=boxes)
+        if self.stage == POSTGAME:
+            return self._postgame_scene(room, boxes)
         homecoming = self._homecoming if room == HOME else None
         if self.stage in (PARADE, CARRYING):
             scene = Scene(held=self.held, boxes=boxes, parade=self._parade(),
@@ -307,6 +343,8 @@ class Hunt:
         room = self._world.current
         if self.stage == DONE:
             return self._merry_christmas()
+        if self.stage == POSTGAME:
+            return self._tapped_postgame(room)
         if self.stage == PARADE:
             return ["To the Odd Corner!"]
         if self.stage == CARRYING:
@@ -379,3 +417,46 @@ class Hunt:
             self.episode.open_lure_room(self._world)
             messages.append(self.episode.unlock.reveal)
         return messages
+
+    # ---- the post-game (cd-342.54, postgame.py) ----------------------------
+
+    def _wander_in(self, room):
+        """Walked into `room` after the ending: now and then a critter wanders through."""
+        import postgame
+
+        self._opened = self._cameo = None
+        if room in self.presents.hidden:
+            return []
+        pick = postgame.pick_cameo(self._world, room, self._came_by,
+                                   list(self._critters.values()), self._cameo_critter,
+                                   self._rng, HOME)
+        if pick is None:
+            return []
+        critter, way_in, way_out = pick
+        self._cameo_critter = critter
+        self._cameo = (critter.sprite, way_in, way_out)
+        return [postgame.looking_for(critter.species, critter.name, self._rng)]
+
+    def _tapped_postgame(self, room):
+        import postgame
+
+        opened = self.presents.open(room)
+        if opened is not None:
+            self._opened = opened
+            self.event = OPENED
+            treat = opened[1]
+            return [postgame.treat_text(treat, self.presents.counts[treat])]
+        if room == HOME:
+            haul = postgame.haul_text(self.presents.counts)
+            if haul:
+                return ["Your treats!"] + haul
+            return ["No treats yet!", postgame.KEEP_EXPLORING]
+        return [postgame.KEEP_EXPLORING]
+
+    def _postgame_scene(self, room, boxes):
+        scene = Scene(boxes=boxes, visitor=self._cameo)
+        if self._opened is not None:
+            scene.present, scene.treat = self._opened
+        else:
+            scene.present = self.presents.hidden.get(room)
+        return scene

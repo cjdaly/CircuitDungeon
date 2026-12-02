@@ -285,12 +285,12 @@ class TestFinale(unittest.TestCase):
     def test_home_with_the_batteries_ends_the_game(self):
         self.walk_to("Odd Corner")
         messages = self.walk_to(critters.HOME)
-        self.assertEqual(self.game.stage, hunt.DONE)
+        self.assertEqual(self.game.stage, hunt.POSTGAME)  # and on, until reset
         self.assertEqual(self.game.event, hunt.CHARGED)
         self.assertEqual(self.game.cutscenes,
                          ((0, finale.HOP_SCENE), (2, finale.LIFTOFF_SCENE)))
         self.assertIn("THANKS! NICE ROBOTS!", messages)
-        self.assertEqual(messages[-2:], ["Merry Christmas,", "Sam!"])
+        self.assertEqual(messages[-3:], ["Merry Christmas,", "Sam!", "Keep exploring! Find presents!"])
         boxes = self.game.scene().boxes
         self.assertEqual({state for _, state, _ in boxes}, {hunt.BOX_HOME})
         self.assertIsNone(self.game.scene().parade)
@@ -583,8 +583,8 @@ class TestWholeGame(unittest.TestCase):
                 self.go("Odd Corner")
                 self.assertEqual(self.game.stage, hunt.CARRYING)
                 messages = self.go(critters.HOME)
-                self.assertEqual(self.game.stage, hunt.DONE)
-                self.assertEqual(messages[-1], "Merry Christmas!")
+                self.assertEqual(self.game.stage, hunt.POSTGAME)
+                self.assertEqual(messages[-2:], ["Merry Christmas!", "Keep exploring! Find presents!"])
 
     def test_the_hour_moves_on_with_each_episode(self):
         self.game._order = list(self.ORDERS[0])

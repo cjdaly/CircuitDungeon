@@ -227,6 +227,46 @@ def scenes():
     yield "odd_corner", s.at(0.1)
 
     yield from finale_scenes()
+    yield from postgame_scenes()
+
+
+def postgame_scenes(art="drawn", prefix="p"):
+    """After the ending (cd-342.54): presents to find, critters wandering through."""
+    import random
+
+    import critters
+    import postgame
+    from rooms import LEFT, RIGHT, UP
+
+    s = Session(art=art)
+    s.hunt._rng = random.Random(7)
+    for critter in s.hunt._critters.values():
+        critter.state, critter.location = critters.RETURNED, critters.HOME
+    s.world.current = "Living Room"
+    s.hunt._quiet()
+    s._refresh(s.hunt._begin_postgame(), None)
+    yield prefix + "01_keep_exploring", s.at(0.3)
+    room = sorted(s.hunt.presents.hidden)[0]
+    yield prefix + "02_present_" + room.replace(" ", "_").lower(), s.skip().jump(room).at(0.3)
+    s.tap(show_messages=True)
+    yield prefix + "03_opening", s.at(0.15)
+    yield prefix + "04_yum", s.at(0.6)
+    yield prefix + "05_opened", s.skip().at(0.3)
+    s.jump("Living Room")
+    s.tap(show_messages=True)
+    yield prefix + "06_treats_at_tree", s.at(0.3)
+    yield prefix + "07_treat_count", s.next_beat().at(0.3)
+    # A critter wandering through, forced (it's a 1 in 6 roll).
+    s.skip()
+    room = next(r for r in ("Kitchen", "Hallway", "Basement")
+                if r not in s.hunt.presents.hidden)
+    s.world.current = room
+    s.hunt.entered()
+    squirrel = s.hunt._critters["squirrel"]
+    s.hunt._cameo = (squirrel.sprite, LEFT, UP if room == "Kitchen" else RIGHT)
+    s._refresh([postgame.looking_for("squirrel", squirrel.name, s.hunt._rng)], None)
+    for name, t in (("in", 0.5), ("about", 1.5), ("leaving", 3.3), ("gone", 2.0)):
+        yield "{}08_cameo_{}".format(prefix, name), s.at(t)
 
 
 def finale_scenes():

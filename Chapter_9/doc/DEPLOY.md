@@ -165,6 +165,11 @@ The game starts with every critter already home, and the first tap past the
 title sets off the burst. The start-up line shows `FINALE_NOW` while it's on.
 Same rule: take it out for real play, never on a gift unit.
 
+`POSTGAME_NOW = "1"` goes one step further, past the ending to the post-game
+(`cd-342.54`, `doc/EPISODES.md` §6a): the first tap past the title says KEEP
+EXPLORING, and presents are hidden around the house. It wins over
+`FINALE_NOW`. Same rule again.
+
 ## Diagnostic: the touch log
 
 To see why a tap or swipe didn't do what you meant, add this and reset:
