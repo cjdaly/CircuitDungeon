@@ -199,6 +199,36 @@ class BdfFont:
         pass
 
 
+class TerminalFont:
+    """A stand-in for terminalio.FONT, the board's built-in 6x12 cell font: the
+    glyphs are Pillow's default bitmap font, cut to the same cell. Close enough
+    to judge size and placement, not the exact letter shapes."""
+
+    _CELL = (6, 12, 0, -2)
+
+    def __init__(self):
+        self._glyphs = {}
+
+    def get_bounding_box(self):
+        return self._CELL
+
+    def get_glyph(self, code):
+        if code not in self._glyphs:
+            from PIL import Image, ImageDraw, ImageFont
+
+            w, h, _, dy = self._CELL
+            img = Image.new("1", (w, h), 0)
+            ImageDraw.Draw(img).text((0, 1), chr(code), fill=1,
+                                     font=ImageFont.load_default())
+            rows = [sum(1 << (7 - x) for x in range(w) if img.getpixel((x, y)))
+                    for y in range(h)]
+            self._glyphs[code] = _Glyph(w, w, h, 0, dy, rows)
+        return self._glyphs[code]
+
+    def load_glyphs(self, glyphs):
+        pass
+
+
 class Label:
     """bitmap_label.Label: text in one color, placed by its anchor point."""
 
@@ -267,10 +297,13 @@ def install():
     font_mod = types.ModuleType("adafruit_bitmap_font.bitmap_font")
     font_mod.load_font = BdfFont
     font_pkg.bitmap_font = font_mod
+    terminalio = types.ModuleType("terminalio")
+    terminalio.FONT = TerminalFont()
     sys.modules.update({
         "displayio": displayio, "vectorio": vectorio, "bitmaptools": bitmaptools,
         "adafruit_display_text": text_pkg, "adafruit_display_text.bitmap_label": bitmap_label,
         "adafruit_bitmap_font": font_pkg, "adafruit_bitmap_font.bitmap_font": font_mod,
+        "terminalio": terminalio,
     })
     if GAME_DIR not in sys.path:
         sys.path.insert(0, GAME_DIR)

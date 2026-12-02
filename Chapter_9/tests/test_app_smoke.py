@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "game"))
 
 _STUBBED = ("displayio", "vectorio", "bitmaptools", "adafruit_display_text",
             "adafruit_display_text.bitmap_label",
-            "adafruit_bitmap_font", "adafruit_bitmap_font.bitmap_font")
+            "adafruit_bitmap_font", "adafruit_bitmap_font.bitmap_font", "terminalio")
 _GAME_MODULES = ("app", "title_view", "gift_tag", "backdrop", "nav_view", "room_banner", "comic", "comic_fonts", "ornament",
                  "scene_view")
 _GAME_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game")
@@ -116,7 +116,10 @@ def setUpModule():
     bl = types.ModuleType("adafruit_display_text.bitmap_label")
     bl.Label = _Label
     pkg.bitmap_label = bl
+    terminalio = types.ModuleType("terminalio")
+    terminalio.FONT = object()  # the board's built-in font: the title's version line
     sys.modules.update({
+        "terminalio": terminalio,
         "displayio": displayio, "vectorio": vectorio, "bitmaptools": bitmaptools,
         "adafruit_display_text": pkg, "adafruit_display_text.bitmap_label": bl,
         "adafruit_bitmap_font": font_pkg, "adafruit_bitmap_font.bitmap_font": font_mod,

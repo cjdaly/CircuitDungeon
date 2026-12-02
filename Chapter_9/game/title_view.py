@@ -11,6 +11,9 @@ room screen's shared bitmap like the ornament scenes, so show() (re)loads it.
 The presents and critters come from the same sprite sheets as the game
 (SceneView.sheets()), each present in its own critter's colours: they're the
 boxes under the tree the critters are about to escape from.
+
+Small, in the board's own font, right-aligned under the presents: the game's
+version and which CircuitPython it runs, 'v1.0, cp10' (version.py, cd-342.55).
 """
 import math
 
@@ -32,11 +35,25 @@ _HOP_LAG = 0.18  # s between neighbours: a wave along the row
 _FRAME_S = 0.25
 _TAP_Y = 214
 _BLINK_S = 0.6
+# 'v1.0, cp10' right-aligned on the snow between the presents (bottom y 194)
+# and TAP TO START, in ink like it, its right end inside the round panel.
+# (Chris picked this over the houses' walls and roofs, 2026-12-01.)
+_VERSION_AT = (207, 199)
 
 
 def hop_height(i, now):
     """How high critter i is off its box (px) at `now`: a wave of hops."""
     return int(_HOP_PX * abs(math.sin(math.pi * (now - i * _HOP_LAG) / _HOP_S)))
+
+
+def _version_label(Label):
+    """'v1.0, cp10' in the built-in font, no background."""
+    import terminalio
+
+    import version
+
+    return Label(terminalio.FONT, text=version.label(), color=_INK, anchor_point=(1.0, 0.5),
+                 anchored_position=_VERSION_AT)
 
 
 class TitleView:
@@ -99,6 +116,7 @@ class TitleView:
         self._tap = Label(comic_fonts.caption(), text="TAP TO START", color=_INK,
                           anchor_point=(0.5, 0.5), anchored_position=(width // 2, _TAP_Y))
         self.group.append(self._tap)
+        self.group.append(_version_label(Label))
 
     def show(self):
         """Put the title art in the shared bitmap (after another screen used it)."""

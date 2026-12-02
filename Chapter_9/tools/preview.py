@@ -137,6 +137,8 @@ def scenes():
         yield "t0_tag_" + gift_tag.clean_name(name).split()[0].lower(), fake_display.render(
             gift_tag.GiftTag(name).group)
 
+    yield "t1_title", title_scene()
+
     # The opening escape, a beat at a time.
     s = Session()
     yield "e1_9pm", s.at(0.5)
@@ -228,6 +230,31 @@ def scenes():
 
     yield from finale_scenes()
     yield from postgame_scenes()
+
+
+def title_scene(art="drawn"):
+    """CHRISTMAS CRITTERS, with the version under the presents as a cp10 board shows it
+    (cd-342.55)."""
+    import types
+
+    import nav_view
+    import title_view
+    import version
+
+    board = types.SimpleNamespace(name="circuitpython", version=(10, 3, 1))
+    firmware, label = version.firmware, version.label
+    version.firmware = lambda impl=board: firmware(impl)
+    version.label = lambda impl=board: label(impl)
+    try:
+        world, hunt = _game("cat")
+        nav = nav_view.NavView(240, 240, _art_root(art))
+        cast = [(c.species, c.sprite) for c in hunt._critters.values()]
+        view = title_view.TitleView(nav.backdrop, nav.sprite_sheets(), cast, 240, 240)
+    finally:
+        version.firmware, version.label = firmware, label
+    view.show()
+    view.update(0.2)
+    return fake_display.render(view.group)
 
 
 def postgame_scenes(art="drawn", prefix="p"):

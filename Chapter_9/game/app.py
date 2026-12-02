@@ -155,6 +155,8 @@ class Game:
         return tag
 
     def _ready(self, nav, tag, tag_turn):
+        import version
+
         settings = self._settings
         tag_note = ""
         if tag is not None:  # loading took a while: give it a moment once taps work
@@ -164,9 +166,9 @@ class Game:
                 self._clock() - tag.shown_at, tag_turn, tag.style[0])
             tag.until = max(tag.until, self._clock() + gift_tag.MIN_LIVE_S)
         world = self._game.world
-        print("Ch9 ready -- start: {}  player={}  art={}  clues={}{}  free={}{}".format(
-            world.current, settings.player, getattr(nav, "art_set", None),
-            self._game.hunt.difficulty,
+        print("Ch9 ready -- v{} on {}  start: {}  player={}  art={}  clues={}{}  free={}{}".format(
+            version.VERSION, version.release() or "?", world.current, settings.player,
+            getattr(nav, "art_set", None), self._game.hunt.difficulty,
             ("  OPEN_ALL_ROOMS" if world.open_all else "")
             + ("  FINALE_NOW" if settings.finale_now else "")
             + ("  POSTGAME_NOW" if settings.postgame_now else ""),
