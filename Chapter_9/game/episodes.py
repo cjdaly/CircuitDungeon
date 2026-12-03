@@ -138,7 +138,9 @@ class Episode:
 
 
 # Bump text shared by the episodes. It says something true: the critter is elsewhere.
-_NOT_THAT_WAY = "{name} isn't that way"
+# Only till it's found (hunt.Hunt.bumped): after that it's a plain bonk.
+NOT_THAT_WAY = "{name} isn't that way"
+_NOT_THAT_WAY = NOT_THAT_WAY
 _BOXES = "Too many boxes that way"  # the Odd Corner's other sides
 _TOO_COLD = "brr! too cold out there"
 

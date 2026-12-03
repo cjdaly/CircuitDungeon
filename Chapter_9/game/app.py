@@ -183,7 +183,7 @@ class Game:
             now = self._clock()  # just woken: a light sleep can last a minute
         point = self._sensors.read(now)
         touched = point is not None
-        mode = self._modes.update(touched, self._sensors.still, now)
+        mode = self._modes.update(touched, self._sensors.still, now, self._screen.busy)
         # The touch chip stays awake only while played.
         self._sensors.awake(self._mode == modes.INTERACTIVE and self._power.lit)
         if self._modes.just_switched:

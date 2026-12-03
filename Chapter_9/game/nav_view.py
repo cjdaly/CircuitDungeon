@@ -67,6 +67,8 @@ class _Director:
 
     def show(self, beat, now):
         self._things.shot(beat.shot, now)
+        if beat.score:
+            self._things.pocket_treat()  # you have it now: it's on the scoreboard
         self._things.update(now)  # the shot's things where they'll be, for keep_clear
         covers = self._stage.show(beat, now, self._things.keep_clear(),
                                   self._things.dancer_rects())

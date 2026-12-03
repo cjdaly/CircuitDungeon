@@ -217,11 +217,15 @@ caption says `KEEP EXPLORING! FIND PRESENTS!` and play goes on until reset
 - **Presents:** 3 hidden at once, only in rooms 3 or more moves from the tree
   (15 rooms). One stands on the floor in the middle of its room, in one of the
   critters' wrappings. Tap it: it opens, a treat rises out, `YUM!`, and a
-  caption counts it (`A CANDY CANE!`, then `3 CANDY CANES!`). Another present
-  is hidden somewhere else. Presents make **no sound**: you find them by walking
+  caption says what it is (`A CANDY CANE!`). Then the **scoreboard**
+  (`game/score_view.py`, cd-342.59) comes up: a row per treat, its picture and
+  how many you have, the one that just went up in red. The treat leaves the
+  scene as it comes up (you have it now), leaving the open box. It goes after
+  3 seconds or a tap. (Chris, 2026-12-02: `3 CANDY CANES!` read as finding
+  three.) Another present is hidden somewhere else. Presents make **no sound**: you find them by walking
   (Chris).
 - **Treats:** candy cane (most), snowman cookie, gingerbread man. Tapping at
-  the tree lists your haul.
+  the tree brings up the scoreboard (with none yet: `NO TREATS YET!`).
 - **Critters wandering through:** about 1 room in 6, a critter comes in by one
   exit, hops about, and leaves by another, with `<NAME> LOOKS FOR <THING>!`.
   Each critter has several things it looks for (`postgame.LOOKING_FOR`), and now

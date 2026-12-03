@@ -61,6 +61,10 @@ _HOURS = ("9 PM", "10 PM", "11 PM", "Near midnight", "Midnight")
 # the thought bubble beside it shows the item itself.
 _SHORT_ITEM = {"ball of yarn": "yarn", "squeaky ball": "ball"}
 
+# Santa's note, on the plate (Chris, 2026-12-03). Wider than a caption line:
+# storyboard.caption_lines gives it a wide box, in the middle of the panel.
+NOTE = "Thanks Christmas Critters!"
+
 class Hunt:
     def __init__(self, world, roster, order=None, player=None,
                  difficulty=episodes.DEFAULT_DIFFICULTY, rng=None):
@@ -90,7 +94,8 @@ class Hunt:
         self.call = None  # (word, direction): MEDIUM's critter, heard through that exit
         self.cutscenes = ()  # ((message index, cutscene name), ...) for the last messages
         self.presents = None  # postgame.Presents, once the post-game starts
-        self._opened = None  # (wrapping, treat): the present just opened here
+        self._opened = None  # (wrapping, treat): the present opened here
+        self._scoring = None  # the scoreboard's up after these messages: the treat just got, or ""
         self._cameo = None  # (sprite, edge in, edge out): who's wandering through
         self._cameo_critter = None  # ...and the last one to, not picked twice running
         self._postgame_now = False  # review switch: start() goes straight there
@@ -106,6 +111,7 @@ class Hunt:
         self.event = None
         self.cutscenes = ()
         self.call = None
+        self._scoring = None
 
     def news(self, messages):
         """`messages`, just returned by start(), entered() or tapped(), with
@@ -114,7 +120,14 @@ class Hunt:
         return News(messages, self.event, self.cutscenes,
                     escape=self.escape if escaping else None,
                     want=self.critter.preferred_item if self.critter else None,
-                    parade=len(self._parade()), call=self.call)
+                    parade=len(self._parade()), call=self.call, score=self._score())
+
+    def _score(self):
+        if self._scoring is None:
+            return None
+        import postgame
+
+        return postgame.score(self.presents.counts, self._scoring)
 
     def _start_next_episode(self, lead):
         """`lead`: how many messages the caller puts ahead of these."""
@@ -215,7 +228,7 @@ class Hunt:
         if flier is not None:
             self.cutscenes += ((2, finale.LIFTOFF_SCENE),)
             messages += ["And look...", "{} can fly!".format(flier.name)]
-        messages += ["Only crumbs on Santa's plate!", "And a note...", "THANKS! NICE ROBOTS!"]
+        messages += ["Only crumbs on Santa's plate!", "And a note...", NOTE]
         return messages + self._merry_christmas() + self._begin_postgame()
 
     def _merry_christmas(self):
@@ -334,6 +347,8 @@ class Hunt:
         if self.episode is None or direction not in self._world.closed_exits():
             return None
         reason = self.episode.reason_for(self._world.current, direction)
+        if reason == episodes.NOT_THAT_WAY and (self._found or self.stage != HUNTING):
+            return None  # found: it's here or with you, so just a bonk (Chris, 2026-12-03)
         return reason.format(name=self.critter.name) if reason else None
 
     def tapped(self):
@@ -438,18 +453,20 @@ class Hunt:
         return [postgame.looking_for(critter.species, critter.name, self._rng)]
 
     def _tapped_postgame(self, room):
+        """Open the present here: what was in it, then the scoreboard (cd-342.59).
+        At the tree, the scoreboard; anywhere else, keep looking."""
         import postgame
 
         opened = self.presents.open(room)
         if opened is not None:
             self._opened = opened
             self.event = OPENED
-            treat = opened[1]
-            return [postgame.treat_text(treat, self.presents.counts[treat])]
+            self._scoring = opened[1]
+            return [postgame.treat_text(opened[1])]
         if room == HOME:
-            haul = postgame.haul_text(self.presents.counts)
-            if haul:
-                return ["Your treats!"] + haul
+            if self.presents.total:
+                self._scoring = ""
+                return []
             return ["No treats yet!", postgame.KEEP_EXPLORING]
         return [postgame.KEEP_EXPLORING]
 

@@ -111,7 +111,8 @@ class _Caption:
         self._widest, self._count = self._lines.show(text, self._middle, _CAPTION_Y)
 
     def bands(self):
-        """Each band's rect for what draw() drew."""
+        """The rects of the bands what draw() drew fits on the round panel in
+        (a wide caption only goes in the middle); all of them if none."""
         self._width = self._widest + 2 * _CAPTION_PAD_X
         self._height = self._count * _LINE_HEIGHT + 2 * _CAPTION_PAD_Y
         rects = []
@@ -121,11 +122,13 @@ class _Caption:
             y0 = y - self._height // 2 - _BORDER
             rects.append((x0, y0, x0 + self._width + 2 * _BORDER,
                           y0 + self._height + 2 * _BORDER))
-        return rects
+        self._fits = [i for i, rect in enumerate(rects)
+                      if clearance.box_fits(rect, self._middle)] or list(range(len(rects)))
+        return [rects[i] for i in self._fits]
 
     def place(self, band):
-        """Show what draw() drew in _CAPTION_BANDS[band]; returns its name."""
-        name, one, two = _CAPTION_BANDS[band]
+        """Show what draw() drew in the band'th of bands(); returns its name."""
+        name, one, two = _CAPTION_BANDS[self._fits[band]]
         y = two if self._count > 1 else one
         if y != _CAPTION_Y:
             self._lines.move(self._middle, y, self._count)
@@ -354,6 +357,7 @@ class Stage:
         self._emanata = _Emanata(self.group)
         self._shake_target = shake_target
         self._shake_started = None
+        self._score = None  # the post-game's scoreboard, built when first wanted
         self.caption_band = None  # where the caption up now went (BOTTOM, TOP, ...)
 
     @property
@@ -382,7 +386,16 @@ class Stage:
             self._emanata.show(beat.emanata)
         if beat.shake and self._shake_target is not None:
             self._shake_started = now
+        if beat.score:
+            return [self._scoreboard().show(beat.score)]
         return self._arrange(beat, things, dancers)
+
+    def _scoreboard(self):
+        if self._score is None:
+            import score_view
+
+            self._score = score_view.Scoreboard(self.group)
+        return self._score
 
     def _arrange(self, beat, things, dancers):
         """Show the caption and thought bubble where clearance.layout() says;
@@ -402,6 +415,8 @@ class Stage:
         for element in (self._caption, self._balloon, self._thought, self._burst,
                         self._emanata):
             element.group.hidden = True
+        if self._score is not None:
+            self._score.group.hidden = True
         self._stop_shake()
 
     def update(self, now):

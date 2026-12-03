@@ -52,6 +52,27 @@ BOTTOM, TOP = (60, 160, 180, 190), (60, 50, 180, 80)  # two caption bands
 CLOUD_A, CLOUD_B = [(80, 50, 160, 120)], [(150, 120, 200, 170)]  # two bubble spots
 
 
+class TestBoxFits(unittest.TestCase):
+    """A caption's box (comic._Caption: text + 6 px pad + 2 px border a side,
+    26 px a line + 2 px pad + 2 px border top and bottom) on the round panel."""
+
+    def box(self, text_px, lines, middle_y):
+        width, height = text_px + 16, lines * 26 + 8
+        return (120 - width // 2, middle_y - height // 2,
+                120 - width // 2 + width, middle_y - height // 2 + height)
+
+    def test_every_usual_caption_fits_every_band(self):
+        for lines, ys in ((1, (172, 66, 120)), (2, (172, 76, 120))):
+            for y in ys:
+                self.assertTrue(clearance.box_fits(self.box(160, lines, y)), (lines, y))
+
+    def test_a_wide_one_never_at_the_bottom(self):
+        # Santa's note, "THANKS CHRISTMAS / CRITTERS!" (cd-342.61)
+        self.assertTrue(clearance.box_fits(self.box(180, 2, 120)))
+        self.assertTrue(clearance.box_fits(self.box(174, 2, 76)))
+        self.assertFalse(clearance.box_fits(self.box(174, 2, 172)))
+
+
 class TestLayout(unittest.TestCase):
     def test_the_caption_takes_the_band_covering_least(self):
         spot, band, covers = clearance.layout([BOTTOM, TOP], [None], [(0, 150, 240, 200)])

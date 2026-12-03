@@ -16,6 +16,7 @@ from episodes import EASY  # noqa: E402
 import finale  # noqa: E402
 import hunt  # noqa: E402
 import rooms  # noqa: E402
+import story  # noqa: E402
 import storyboard  # noqa: E402
 from rooms import DOWN, LEFT, RIGHT, UP  # noqa: E402
 
@@ -197,6 +198,17 @@ class TestBumps(HuntCase):
     def test_no_exit_at_all_gives_no_reason(self):
         self.assertIsNone(self.hunt.bumped(DOWN))
 
+    def test_not_that_way_only_till_shes_found(self):
+        # Chris, 2026-12-03: "Vixen isn't that way" with Vixen following you.
+        self.walk(UP)  # the Hallway: its right is shut
+        self.assertEqual(self.hunt.bumped(RIGHT), "Chirpy isn't that way")
+        self.walk(DOWN)
+        self.find_cat()
+        self.walk(LEFT, UP)
+        self.assertIsNone(self.hunt.bumped(RIGHT))  # found: just a bonk
+        self.walk(DOWN)
+        self.assertEqual(self.hunt.bumped(LEFT), "brr! too cold out there")  # still true
+
 
 class TestBringingItHome(HuntCase):
     def fetch(self):
@@ -289,7 +301,7 @@ class TestFinale(unittest.TestCase):
         self.assertEqual(self.game.event, hunt.CHARGED)
         self.assertEqual(self.game.cutscenes,
                          ((0, finale.HOP_SCENE), (2, finale.LIFTOFF_SCENE)))
-        self.assertIn("THANKS! NICE ROBOTS!", messages)
+        self.assertIn("Thanks Christmas Critters!", messages)
         self.assertEqual(messages[-3:], ["Merry Christmas,", "Sam!", "Keep exploring! Find presents!"])
         boxes = self.game.scene().boxes
         self.assertEqual({state for _, state, _ in boxes}, {hunt.BOX_HOME})
@@ -300,11 +312,20 @@ class TestFinale(unittest.TestCase):
         lines += self.walk_to("Odd Corner")
         lines += self.walk_to(critters.HOME)
         for text in lines:
-            self.assertLessEqual(len(storyboard.wrap(text)), 2, text)  # one caption each
+            wide = text == hunt.NOTE  # Santa's note: a wide caption, in the middle
+            wrapped = storyboard.caption_lines(text)
+            self.assertLessEqual(len(wrapped), 2, text)  # one caption each
             for ch in text.upper():  # the comic font has nothing else
                 self.assertIn(ch, storyboard._CAPTION_GLYPHS, text)
-            for line in storyboard.wrap(text):
-                self.assertLessEqual(storyboard.text_px(line), storyboard.CAPTION_PX, line)
+            for line in wrapped:
+                self.assertLessEqual(storyboard.text_px(line),
+                                     storyboard.WIDE_PX if wide else storyboard.CAPTION_PX, line)
+
+    def test_santas_note_is_one_caption(self):
+        self.assertEqual(storyboard.caption_lines(hunt.NOTE),
+                         ["Thanks Christmas", "Critters!"])
+        (beat,) = storyboard.beats(story.News([hunt.NOTE]))
+        self.assertEqual(beat.caption, "Thanks Christmas\nCritters!")
 
     def test_the_review_switch_starts_at_the_finale(self):
         world = rooms.make_world()

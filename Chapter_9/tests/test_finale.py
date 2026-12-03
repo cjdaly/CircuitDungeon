@@ -62,6 +62,47 @@ class TestOnTheGround(unittest.TestCase):
                 self.assertLessEqual(home - min(feet), 10)
 
 
+class TestFlight(unittest.TestCase):
+    """cd-342.58: the reindeer flies a figure 8 round the tree, twice."""
+
+    def path(self):
+        steps = 400
+        return [finale.flight_place(finale.FLIGHT_S * k / steps) for k in range(steps + 1)]
+
+    def test_twice_round_an_8(self):
+        self.assertEqual(finale.EIGHTS, 2)
+        crossings = [k / 2 * finale.EIGHT_S for k in range(2 * finale.EIGHTS + 1)]
+        for t in crossings:  # through the middle every half 8
+            self.assertEqual(finale.flight_place(t)[:2], finale.EIGHT_AT)
+        cx, cy = finale.EIGHT_AT
+        for n in range(finale.EIGHTS):
+            start = n * finale.EIGHT_S
+            right = finale.flight_place(start + finale.EIGHT_S / 4)
+            left = finale.flight_place(start + 3 * finale.EIGHT_S / 4)
+            self.assertGreater(right[0], cx + 60)  # a loop out each side of the tree
+            self.assertLess(left[0], cx - 60)
+            self.assertEqual(right[1], cy)
+            # Up into the right loop, up into the left: the two loops turn opposite ways.
+            self.assertLess(finale.flight_place(start + 0.2)[1], cy)
+            self.assertLess(finale.flight_place(start + finale.EIGHT_S / 2 + 0.2)[1], cy)
+
+    def test_faces_the_way_it_flies(self):
+        path = self.path()
+        for (x0, _y0, _r), (x1, _y1, right) in zip(path, path[1:]):
+            if abs(x1 - x0) > 1:
+                self.assertEqual(right, x1 > x0)
+
+    def test_stays_on_the_round_panel_and_below_the_room_name(self):
+        for x, y, _right in self.path():
+            self.assertGreaterEqual(y, 60)
+            for px, py in ((x, y), (x + 32, y), (x, y + 32), (x + 32, y + 32)):
+                self.assertLessEqual(math.hypot(px - 120, py - 120), 120)
+
+    def test_the_beat_holds_for_the_whole_flight(self):
+        (beat,) = finale.liftoff()
+        self.assertGreater(beat.duration, finale.FLIGHT_S)
+
+
 class TestHup(unittest.TestCase):
     def test_hup_is_beside_the_tower_not_over_it(self):
         sys.path.insert(0, os.path.dirname(__file__))

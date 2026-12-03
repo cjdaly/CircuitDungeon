@@ -621,29 +621,32 @@ class TestAppSmoke(unittest.TestCase):
             stage.update(0.1)
         stage.clear()
 
+    # The opening's captions and cutscene hold the idle clock off (modes, busy):
+    # it runs out about 49 s in, 30 s after they're done.
+
     def test_idle_and_still_goes_to_ornament(self):
-        r = _Run(seconds=35.0)
+        r = _Run(seconds=50.0)
         self.assertIsNot(r.display.root_group, r.nav_group)
         self.assertTrue(r.backlight.value)
 
     def test_idle_but_handled_stays_interactive(self):
-        r = _Run(jerk=10.0, seconds=35.0)
+        r = _Run(jerk=10.0, seconds=50.0)
         self.assertIs(r.display.root_group, r.nav_group)
 
     def test_touch_wakes_ornament_and_is_swallowed(self):
-        # Ornament by ~33s; then a right-edge tap that would move a room
+        # Ornament by ~49s; then a right-edge tap that would move a room
         # if it weren't swallowed as the wake-up touch.
-        r = _Run(windows=[(40.0, 40.2, _RIGHT_EDGE)], seconds=45.0)
+        r = _Run(windows=[(55.0, 55.2, _RIGHT_EDGE)], seconds=60.0)
         self.assertIs(r.display.root_group, r.nav_group)
         self.assertEqual(r.room(), "LIVING ROOM")
 
     def test_navigation_works_again_after_waking_from_ornament(self):
         r = _Run(
             windows=[
-                (40.0, 40.2, _RIGHT_EDGE),  # wakes, swallowed
-                (42.0, 42.2, _RIGHT_EDGE),  # real move
+                (55.0, 55.2, _RIGHT_EDGE),  # wakes, swallowed
+                (57.0, 57.2, _RIGHT_EDGE),  # real move
             ],
-            seconds=45.0,
+            seconds=60.0,
         )
         self.assertEqual(r.room(), "DINING ROOM")
 

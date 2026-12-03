@@ -26,6 +26,9 @@ ZOOM = 2
 ORDER = ["cat", "dog", "robot", "squirrel", "reindeer"]
 
 
+_FRAME_S = 0.05  # preview's frame step (the board's ticks are about this)
+
+
 def _game(first):
     """A fresh world, roster and hunt, the way app.run() builds them."""
     import critters
@@ -120,9 +123,15 @@ class Session:
         return self
 
     def at(self, seconds, zone=None):
-        """Let time pass (animations), then render."""
-        self.now += seconds
-        self.nav.update(self.now, zone)
+        """Let time pass (animations), a frame at a time as on the board -- the
+        walk-ins' clock (walk.Steady) only moves a frame's worth per update --
+        then render."""
+        end = self.now + seconds
+        while self.now < end:
+            self.now = min(self.now + _FRAME_S, end)
+            self.nav.update(self.now, zone)
+        if not seconds:
+            self.nav.update(self.now, zone)
         return fake_display.render(self.nav.group)
 
 
@@ -278,11 +287,11 @@ def postgame_scenes(art="drawn", prefix="p"):
     s.tap(show_messages=True)
     yield prefix + "03_opening", s.at(0.15)
     yield prefix + "04_yum", s.at(0.6)
-    yield prefix + "05_opened", s.skip().at(0.3)
+    yield prefix + "05_scoreboard", s.next_beat().at(0.3)  # cd-342.59: the treat's on it now
+    yield prefix + "05b_opened", s.skip().at(0.3)
     s.jump("Living Room")
     s.tap(show_messages=True)
-    yield prefix + "06_treats_at_tree", s.at(0.3)
-    yield prefix + "07_treat_count", s.next_beat().at(0.3)
+    yield prefix + "06_scoreboard_at_tree", s.at(0.3)
     # A critter wandering through, forced (it's a 1 in 6 roll).
     s.skip()
     room = next(r for r in ("Kitchen", "Hallway", "Basement")

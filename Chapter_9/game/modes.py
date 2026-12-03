@@ -12,6 +12,9 @@ the two signals the board does have:
   stillness means a device being carried around or held in a hand, just not
   touched, doesn't fall into ornament mode -- only one that's set down or
   hanging does.
+  A beat playing on the game screen (a caption, a cutscene: the screen's
+  `busy`) counts as a touch: the ending's long run of them plays out before
+  the clock starts (Chris, 2026-12-03: the ornament came on over Santa's note).
 - **Ornament -> interactive**: any touch. Deliberately touch-only, not
   "handled": the ornament scene already dims itself while being handled
   (ornament.Tree), and being carried to the tree shouldn't drop the device
@@ -41,14 +44,17 @@ class ModeController:
         self.mode = INTERACTIVE
         self.just_switched = False
 
-    def update(self, touched, still, now):
-        """Returns the current mode after applying this tick's inputs."""
+    def update(self, touched, still, now, busy=False):
+        """Returns the current mode after applying this tick's inputs. `busy`:
+        the game's showing something on its own (holds off the ornament)."""
         # Idle time counts from the first call, not construction, so slow
         # startup doesn't eat into the first timeout (same as ScreenBlanker).
         if self._last_touch is None:
             self._last_touch = now
 
         self.just_switched = False
+        if busy and self.mode == INTERACTIVE:
+            self._last_touch = now
         if touched:
             self._last_touch = now
             if self.mode == ORNAMENT:

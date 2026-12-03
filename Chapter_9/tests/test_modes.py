@@ -30,6 +30,22 @@ class TestModeController(unittest.TestCase):
         self.assertEqual(mc.update(False, True, 30.0), ORNAMENT)
         self.assertTrue(mc.just_switched)
 
+    def test_waits_for_whatever_is_playing(self):
+        # Chris, 2026-12-03: the ornament came on over Santa's note. The idle
+        # clock starts once the ending's captions and cutscenes are done.
+        mc = ModeController(idle_timeout=30.0)
+        mc.update(False, True, 0.0)
+        for t in range(1, 90):
+            self.assertEqual(mc.update(False, True, float(t), busy=True), INTERACTIVE)
+        self.assertEqual(mc.update(False, True, 118.9), INTERACTIVE)  # done at 89
+        self.assertEqual(mc.update(False, True, 119.0), ORNAMENT)
+
+    def test_busy_doesnt_wake_the_ornament(self):
+        mc = ModeController(idle_timeout=30.0)
+        mc.update(False, True, 0.0)
+        mc.update(False, True, 30.0)
+        self.assertEqual(mc.update(False, True, 31.0, busy=True), ORNAMENT)
+
     def test_idle_but_handled_stays_interactive(self):
         # Carried/held but untouched -- must not drop into ornament mode.
         mc = ModeController(idle_timeout=30.0)

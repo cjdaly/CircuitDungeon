@@ -4,7 +4,7 @@
 After the last critter is home, every box pops at once: it's Christmas Eve
 and they're all running flat. You lead the parade to the Odd Corner, they
 stack into a tower to reach the batteries, and back at the tree each hops onto
-its box, recharged; the reindeer finally flies a lap round the tree.
+its box, recharged; the reindeer finally flies, a figure 8 round the tree.
 
 Like escape.py: each beat names a shot (finale_view draws it) and the words or
 glyphs the comic kit puts over it. hunt.Hunt.cutscenes says which cutscene
@@ -13,7 +13,7 @@ shot under the captions just before and just after it.
 
 Where the critters are in the shots that move them about on the floor -- the
 chaos and the parade -- is here too, as plain functions (cd-342.52): feet on
-the floor, hopping, never flying; that's the reindeer's moment, in the lap.
+the floor, hopping, never flying; that's the reindeer's moment, at the end.
 
 Pure, so it runs under desktop Python (see tests/test_finale.py).
 """
@@ -28,7 +28,14 @@ TOWER = "tower"  # tower<n>: n critters stacked under the shelf, the newest land
 GRAB = "grab"  # the top one takes the batteries off the shelf
 TOP = "top"  # ...and holds them up
 HOP = "hop"  # home: each critter hops onto its box
-LIFTOFF = "liftoff"  # the reindeer's lap round the tree
+LIFTOFF = "liftoff"  # the reindeer's flight round the tree
+
+# The reindeer's flight (cd-342.58, Chris's playtest 2026-12-02): a figure 8
+# crossing in front of the tree, EIGHT_S each, EIGHTS times round.
+EIGHT_S, EIGHTS = 3.2, 2
+FLIGHT_S = EIGHT_S * EIGHTS
+EIGHT_AT = (104, 100)  # where the 8 crosses (the sprite's top-left), mid-tree
+_EIGHT_RX, _EIGHT_RY = 76, 32  # out either side of the tree; up to under the room name
 
 MAX_TOWER = 5
 
@@ -87,6 +94,16 @@ def chaos_place(i, t):
     return int(x), int(feet - _FEET - hop), math.cos(a) > 0
 
 
+def flight_place(t):
+    """The reindeer's top-left, t into its flight; and whether it's heading
+    right. From the crossing up and round the right loop (clockwise), back
+    through the crossing and round the left (anticlockwise): an 8 every
+    EIGHT_S, till FLIGHT_S."""
+    a = 2 * math.pi * min(max(t, 0.0), FLIGHT_S) / EIGHT_S
+    return (round(EIGHT_AT[0] + _EIGHT_RX * math.sin(a)),
+            round(EIGHT_AT[1] - _EIGHT_RY * math.sin(2 * a)), math.cos(a) > 0)
+
+
 def burst():
     return [
         Beat(shot=BURST, burst="Pop!", shake=True, duration=1.0),
@@ -108,7 +125,7 @@ def hop():
 
 def liftoff():
     # No burst: it would sit over the tree the reindeer is flying round.
-    return [Beat(shot=LIFTOFF, duration=3.6)]
+    return [Beat(shot=LIFTOFF, duration=FLIGHT_S + 0.4)]  # a moment back on its box
 
 
 # Cutscene names, as in hunt.Hunt.cutscenes.

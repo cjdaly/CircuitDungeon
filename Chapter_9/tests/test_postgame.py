@@ -87,7 +87,7 @@ class TestPresents(unittest.TestCase):
         self.assertEqual(sum(self.presents.counts.values()), 200)
         # Every treat turns up, candy canes most.
         counts = self.presents.counts
-        self.assertEqual(set(counts), {name for name, _p, _w in postgame.TREATS})
+        self.assertEqual(set(counts), {name for name, _w in postgame.TREATS})
         self.assertEqual(max(counts, key=counts.get), "candy cane")
 
     def test_nothing_to_open_in_an_empty_room(self):
@@ -98,19 +98,21 @@ class TestPresents(unittest.TestCase):
 
 
 class TestWords(unittest.TestCase):
-    def test_treat_counts(self):
-        self.assertEqual(postgame.treat_text("candy cane", 1), "A candy cane!")
-        self.assertEqual(postgame.treat_text("candy cane", 3), "3 candy canes!")
-        self.assertEqual(postgame.treat_text("gingerbread man", 2), "2 gingerbread men!")
-        self.assertEqual(postgame.haul_text({"snowman cookie": 1, "candy cane": 3}),
-                         ["3 candy canes", "1 snowman cookie"])
+    def test_a_present_says_what_was_in_it_not_the_total(self):
+        # cd-342.59: "3 candy canes!" read as finding three; the count's the scoreboard's.
+        self.assertEqual(postgame.treat_text("candy cane"), "A candy cane!")
+        self.assertEqual(postgame.treat_text("gingerbread man"), "A gingerbread man!")
+
+    def test_the_scoreboard_has_every_treat(self):
+        self.assertEqual(postgame.score({"snowman cookie": 1, "candy cane": 3}, "candy cane"),
+                         (("candy cane", 3, True), ("snowman cookie", 1, False),
+                          ("gingerbread man", 0, False)))
+        self.assertFalse(any(new for _n, _c, new in postgame.score({"candy cane": 1})))
 
     def test_every_line_fits_one_caption(self):
-        texts = [postgame.KEEP_EXPLORING, "Your treats!", "No treats yet!"]
-        for name, _plural, _weight in postgame.TREATS:
-            for n in (1, 2, 99):
-                texts.append(postgame.treat_text(name, n))
-                texts += postgame.haul_text({name: n})
+        texts = [postgame.KEEP_EXPLORING, "No treats yet!"]
+        for name, _weight in postgame.TREATS:
+            texts.append(postgame.treat_text(name))
         for species, _lure, _habit, sprites in critters.CAST:
             for _sprite, name in sprites:
                 things = postgame.LOOKING_FOR[species] + (postgame.PRESENTS_THING,)
@@ -218,23 +220,40 @@ class TestHuntPostgame(unittest.TestCase):
         messages = self.hunt.tapped()
         self.assertEqual(self.hunt.event, OPENED)
         treat = self.hunt.scene().treat
-        self.assertEqual(messages, [postgame.treat_text(treat, 1)])
+        self.assertEqual(messages, [postgame.treat_text(treat)])
+        news = self.hunt.news(messages)
+        self.assertEqual(news.score, postgame.score(self.hunt.presents.counts, treat))
+        self.assertIn((treat, 1, True), news.score)
         self.assertEqual(self.hunt.scene().present, wrapping)  # open now, still here
         self.assertEqual(self.hunt.tapped(), [postgame.KEEP_EXPLORING])  # nothing more
+        self.assertIsNone(self.hunt.news([]).score)
         self.go_to("Kitchen")
         self.assertIsNone(self.hunt.scene().treat)
+
+    def test_the_scoreboard_follows_the_treat(self):
+        room = sorted(self.hunt.presents.hidden)[0]
+        self.go_to(room)
+        beats = storyboard.beats(self.hunt.news(self.hunt.tapped()))
+        self.assertEqual(len(beats), 2)
+        self.assertIsNone(beats[0].score)
+        self.assertEqual(len(beats[1].score), len(postgame.TREATS))
+        self.assertIsNone(beats[1].caption)
+        self.assertEqual(beats[1].duration, 3.0)
 
     def test_the_tree_tells_your_haul(self):
         self.go_to(HOME)
         self.assertEqual(self.hunt.tapped(), ["No treats yet!", postgame.KEEP_EXPLORING])
+        self.assertIsNone(self.hunt.news([]).score)
         for _ in range(3):
             room = sorted(self.hunt.presents.hidden)[0]
             self.go_to(room)
             self.hunt.tapped()
         self.go_to(HOME)
         messages = self.hunt.tapped()
-        self.assertEqual(messages[0], "Your treats!")
-        self.assertEqual(messages[1:], postgame.haul_text(self.hunt.presents.counts))
+        self.assertEqual(messages, [])  # just the scoreboard
+        score = self.hunt.news(messages).score
+        self.assertEqual(score, postgame.score(self.hunt.presents.counts))
+        self.assertEqual(sum(count for _n, count, _new in score), 3)
 
     def test_an_empty_room_says_keep_exploring(self):
         empty = next(r for r in ("Kitchen", "Attic", "Garage")

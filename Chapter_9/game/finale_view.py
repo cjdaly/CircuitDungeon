@@ -10,7 +10,8 @@ Out of the shots (finale.py) it draws:
   grab      the top one takes the batteries
   top       ...and holds them up
   hop       home: each critter, in turn, hops from the parade onto its box
-  liftoff   the reindeer's lap round the tree, then back onto its box
+  liftoff   the reindeer flies a figure 8 round the tree, twice, then back
+            onto its box (cd-342.58)
 
 and, with no shot, the parade: every loose critter on the floor, coming in
 behind you by the edge you came through, then wandering and hopping about,
@@ -28,9 +29,9 @@ import displayio
 import critter_candidates
 import finale
 import scene_art
-from finale import chaos_place, parade_at, parade_place
+from finale import chaos_place, flight_place, parade_at, parade_place
 from home_view import SLOTS, first_frame
-from walk import come_in
+from walk import Steady, come_in
 
 _ON_BOX = 24  # home_view's: a critter at home sits this far up from its box's top
 _FRAME_S = 0.2
@@ -52,24 +53,15 @@ _GRAB_S = 0.5
 _BURST_S = 0.8
 _GLITCH_EVERY, _GLITCH_S = 1.7, 0.15  # each flickers out now and then: running flat
 
-# Home: each critter hops onto its box in turn; then the reindeer's lap.
+# Home: each critter hops onto its box in turn; then the reindeer's flight
+# (finale.flight_place), easing off its box and back onto it.
 _HOP_EVERY, _HOP_S, _HOP_PX = 0.55, 0.45, 36
-_LAP_S = 3.2
-_LAP_CX, _LAP_CY = 104, 100  # round the tree (the sprite's top-left), under the room name
-_LAP_RX, _LAP_RY = 76, 38
+_EASE_S = 0.5
 
 
 def tower_place(k):
     """Top-left of the k-th critter up the tower (0 at the bottom)."""
     return _TOWER_X, _TOWER_Y - k * _TOWER_STEP
-
-
-def lap_place(t):
-    """The reindeer's top-left, t into its lap; and whether it's heading right."""
-    u = min(max(t / _LAP_S, 0.0), 1.0)
-    a = math.pi / 2 - 2 * math.pi * u  # from the bottom, clockwise round the tree
-    return (int(_LAP_CX + _LAP_RX * math.cos(a)), int(_LAP_CY + _LAP_RY * math.sin(a)),
-            math.sin(a) < 0)
 
 
 def _ease(u):
@@ -101,7 +93,7 @@ class FinaleView:
         self._frames = ()
         self._walking = False
         self._came_by = None  # the edge the parade is coming in by
-        self._shown_at = 0.0
+        self._clock = Steady()  # the parade's time in (cd-342.57)
         self._shot = None
         self._shot_at = 0.0
 
@@ -111,7 +103,7 @@ class FinaleView:
         kept: the ending's shots play after they're all home."""
         self._walking = bool(parade)
         self._came_by = came_by
-        self._shown_at = now
+        self._clock.start(now)
         if parade:
             self._parade = tuple(parade)[:len(self._grids)]
             self._frames = tuple(first_frame(sprite) for _, sprite in self._parade)
@@ -161,7 +153,7 @@ class FinaleView:
         return slot, (x, y - _ON_BOX)
 
     def _draw_parade(self, now, step):
-        t = now - self._shown_at
+        t = self._clock.tick(now)
         for i, frame in enumerate(self._frames):
             late = t - i * _COME_IN_GAP_S  # one after another
             if self._came_by is not None and late < _COME_IN_S:
@@ -234,13 +226,13 @@ class FinaleView:
             slot, spot = self._home_spot(species)
             if slot is None:
                 return
-            flying = t < _LAP_S
+            flying = t < finale.FLIGHT_S
             self._home.sitter_visible(slot, not flying)
             if not flying:
                 return
-            x, y, right = lap_place(t)
-            # Ease off the box and back onto it at either end of the lap.
-            near = min(t / 0.5, (_LAP_S - t) / 0.5, 1.0)
+            x, y, right = flight_place(t)
+            # Ease off the box and back onto it at either end of the flight.
+            near = min(t / _EASE_S, (finale.FLIGHT_S - t) / _EASE_S, 1.0)
             x = int(spot[0] + (x - spot[0]) * near)
             y = int(spot[1] + (y - spot[1]) * near)
             self._place(i, x, y, self._frames[i] + int(t / 0.1) % 2, right)

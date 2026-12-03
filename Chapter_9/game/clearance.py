@@ -129,6 +129,19 @@ def overlap(a, b):
     return w * h if w > 0 and h > 0 else 0
 
 
+def box_fits(rect, radius=120):
+    """Whether a box at `rect` is on the round panel (`radius`, centred), its
+    corners no more than a pixel under the ink ring -- as far as a full two-line
+    caption at the bottom always went: a caption's test (on_panel is a sprite's)."""
+    x0, y0, x1, y1 = rect
+    limit = (radius + 1) * (radius + 1)
+    for x in (x0 - radius, x1 - radius):
+        for y in (y0 - radius, y1 - radius):
+            if x * x + y * y > limit:
+                return False
+    return True
+
+
 def covered(rect, things):
     """Total area of `things` (rects, or (rect, weight) pairs) under `rect`."""
     total = 0

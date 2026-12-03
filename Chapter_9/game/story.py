@@ -113,11 +113,14 @@ class News:
     parade: how many critters the finale has (the tower's height)
     call: (word, direction): the critter heard through that exit, from the
         next room over (MEDIUM, cd-342.48), or None
+    score: the post-game's treats, ((scene_art name, count, just got one), ...)
+        for the scoreboard after the messages (cd-342.59), or None
     """
 
     def __init__(self, messages, event=None, cutscenes=(), escape=None, want=None, parade=0,
-                 call=None):
+                 call=None, score=None):
         self.call = call
+        self.score = score
         self.messages = list(messages)
         self.event = event
         self.cutscenes = tuple(cutscenes)

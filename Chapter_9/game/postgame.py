@@ -6,7 +6,8 @@ reset. The whole house is open, and a few presents (PRESENTS at once) wait in
 rooms well away from the tree (FAR moves or more from it; never in the Living
 Room or the rooms next to it). Tap one and it opens: a treat (TREATS), counted.
 Opening one hides another somewhere else. Presents make no sound: you find them
-by walking.
+by walking. The count is a scoreboard (score(), score_view.py, cd-342.59): up
+after each present, and when you tap the tree.
 
 Now and then (CAMEO_CHANCE) walking into a room with no present in it, one of
 the critters comes in by one exit, hops about, and leaves by another, looking
@@ -22,11 +23,11 @@ FAR = 3  # moves from the tree, at least
 CAMEO_CHANCE = 1 / 6
 PRESENTS_TOO = 1 / 6  # of cameos: looking for presents, like you
 
-# (scene_art name, plural, weight): what's in a present.
+# (scene_art name, weight): what's in a present, in scoreboard order.
 TREATS = (
-    ("candy cane", "candy canes", 6),
-    ("snowman cookie", "snowman cookies", 3),
-    ("gingerbread man", "gingerbread men", 2),
+    ("candy cane", 6),
+    ("snowman cookie", 3),
+    ("gingerbread man", 2),
 )
 
 # What each critter looks for, as "<name> looks for <thing>!" -- one caption,
@@ -58,30 +59,24 @@ def far_rooms(world, home, far=FAR):
 
 
 def pick_treat(rng):
-    roll = rng.random() * sum(weight for _name, _plural, weight in TREATS)
-    for name, _plural, weight in TREATS:
+    roll = rng.random() * sum(weight for _name, weight in TREATS)
+    for name, weight in TREATS:
         roll -= weight
         if roll < 0:
             return name
     return TREATS[0][0]
 
 
-def treat_text(name, count):
-    """'A candy cane!', then '3 candy canes!'."""
-    for treat, plural, _weight in TREATS:
-        if treat == name:
-            return "A {}!".format(treat) if count == 1 else "{} {}!".format(count, plural)
+def treat_text(name):
+    """What was in the present: 'A candy cane!' -- the one, not the total
+    (Chris's playtest 2026-12-02: "3 candy canes!" read as finding three)."""
     return "A {}!".format(name)
 
 
-def haul_text(counts):
-    """The treats so far, one message per kind, in TREATS order."""
-    lines = []
-    for treat, plural, _weight in TREATS:
-        n = counts.get(treat, 0)
-        if n:
-            lines.append("{} {}".format(n, treat if n == 1 else plural))
-    return lines
+def score(counts, new=""):
+    """The scoreboard: ((treat, how many, just got one), ...) in TREATS order,
+    every treat, none yet or not. `new` is the treat just got, "" for none."""
+    return tuple((name, counts.get(name, 0), name == new) for name, _weight in TREATS)
 
 
 def looking_for(species, name, rng):

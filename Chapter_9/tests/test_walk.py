@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "game"))
 
 from rooms import DOWN, LEFT, RIGHT, UP  # noqa: E402
-from walk import Patrol, bob, come_in  # noqa: E402
+from walk import STEADY_STEP, Patrol, Steady, bob, come_in  # noqa: E402
 
 
 def run(patrol, seconds, tick=0.05, start=0.0):
@@ -121,6 +121,41 @@ class TestComeIn(unittest.TestCase):
         steps = [b - a for a, b in zip(xs, xs[1:])]
         self.assertGreater(steps[0], steps[-1])
         self.assertTrue(all(step >= 0 for step in steps))
+
+class TestSteady(unittest.TestCase):
+    """cd-342.57: walk-ins aren't skipped by the slow frame a room appears on."""
+
+    def test_keeps_up_with_ordinary_frames(self):
+        clock = Steady()
+        clock.start(10.0)
+        for i in range(1, 21):
+            t = clock.tick(10.0 + i * 0.06)
+        self.assertAlmostEqual(t, 1.2)
+
+    def test_a_slow_frame_only_holds_it_back(self):
+        clock = Steady()
+        clock.start(10.0)
+        self.assertEqual(clock.tick(10.0), 0.0)  # drawn the frame it starts
+        self.assertAlmostEqual(clock.tick(10.9), STEADY_STEP)  # the room's art loading
+        self.assertAlmostEqual(clock.tick(10.95), STEADY_STEP + 0.05)
+
+    def test_start_again(self):
+        clock = Steady()
+        clock.start(0.0)
+        clock.tick(0.05)
+        clock.start(5.0)
+        self.assertEqual(clock.tick(5.0), 0.0)
+
+    def test_a_walk_in_is_seen_coming_in_by_its_edge(self):
+        # The room shows up a whole come_in late: the first frames drawn are
+        # still at the edge, not already home.
+        clock = Steady()
+        clock.start(0.0)
+        clock.tick(0.0)
+        x, _y, moving = come_in(RIGHT, (100, 140), clock.tick(1.5), 1.2)
+        self.assertTrue(moving)
+        self.assertGreater(x, 180)
+
 
 if __name__ == "__main__":
     unittest.main()

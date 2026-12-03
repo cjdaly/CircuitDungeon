@@ -24,7 +24,7 @@ see, and the pets talk to you.
 | **Finale** | Every box pops at once. The pets go haywire around the tree and the whole house opens | The thing you kept bumping into is the answer: the batteries |
 | **The tower** | You lead the parade to the Odd Corner. They climb on each other and reach the batteries | Why the batteries were always just out of reach |
 | **Home** | Each pet carries a battery back and hops in its box. Lids drop, bows appear | The calm after the chaos |
-| **Ending** | The reindeer, freshly charged, finally lifts off for a lap around the tree. Then the plate of cookies turns out to be empty | **DECIDED for now:** the battery makes it fly. Santa came, and you never saw him |
+| **Ending** | The reindeer, freshly charged, finally lifts off and flies a figure 8 round the tree, twice. Then the plate of cookies turns out to be empty | **DECIDED for now:** the battery makes it fly. Santa came, and you never saw him |
 
 **Keeping time:** a caption opens each episode with the hour, tied to its slot and
 not to the pet: `9 PM`, `10 PM`, `11 PM`, `NEAR MIDNIGHT`, `MIDNIGHT`. That gives
@@ -32,7 +32,7 @@ the shuffled middle a sense of the night passing.
 
 **The ending (proposal).** No Santa sprite is needed, which suits first person and
 saves art. All night, tapping the plate says `THOSE ARE FOR SANTA!`. After the
-reindeer lands, the plate holds only crumbs and a note: `THANKS! NICE ROBOTS.`
+reindeer lands, the plate holds only crumbs and a note: `THANKS CHRISTMAS CRITTERS!` (Chris, 2026-12-03; was `THANKS! NICE ROBOTS.`)
 Then the game fades into ornament mode, with the tree lit and the boxes wrapped,
 so the gift stays an ornament after it's been played. A tap offers another
 playthrough.

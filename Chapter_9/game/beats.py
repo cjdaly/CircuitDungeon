@@ -14,11 +14,13 @@ _TEXT_BASE_S = 2.0  # how long words stay up: base + per character
 _TEXT_PER_CHAR_S = 0.05
 _BURST_S = 0.8
 _PICTURE_S = 2.0
+SCORE_S = 3.0  # the post-game's scoreboard
 
 
 class Beat:
     def __init__(self, caption=None, speech=None, tail=None, thought=None, burst=None,
-                 emanata=(), shake=False, duration=None, shot=None, burst_at=None):
+                 emanata=(), shake=False, duration=None, shot=None, burst_at=None,
+                 score=None):
         """
         caption: text, a newline between its two lines at most
         speech, tail: balloon text, and the (x, y) its tail points at
@@ -29,6 +31,7 @@ class Beat:
         shake: jolt the scene under the overlay
         duration: seconds; None picks one from the content
         shot: what the scene under the words shows, for a cutscene (home_view)
+        score: the post-game's scoreboard, ((icon, count, new), ...) (score_view)
         """
         self.caption = caption
         self.speech = speech
@@ -39,12 +42,15 @@ class Beat:
         self.emanata = emanata
         self.shake = shake
         self.shot = shot
+        self.score = score
         self.duration = self._default_duration() if duration is None else duration
 
     def _default_duration(self):
         words = self.caption or self.speech
         if words:
             return _TEXT_BASE_S + _TEXT_PER_CHAR_S * len(words)
+        if self.score:
+            return SCORE_S
         return _BURST_S if self.burst else _PICTURE_S
 
 

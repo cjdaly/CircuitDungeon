@@ -88,6 +88,7 @@ scene_view.py  SceneView    what's in the room: critters, lures, props, cutscene
 room_banner.py              the room name
 comic.py  Stage             caption, balloon, thought bubble, burst, emanata, ink ring
   comic_shapes.py, comic_fonts.py
+  score_view.py             the post-game's scoreboard, built on its first beat (cd-342.59)
 clearance.py                where popups go: layout() picks the caption band and
                             thought spot, plan_dance() moves critters clear (cd-342.46,
                             gathered in cd-342.47.6); Stage and SceneView apply them

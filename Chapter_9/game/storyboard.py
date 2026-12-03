@@ -47,6 +47,10 @@ _BANNER_CHARS = 15  # Bangers on the round panel; tests check the real pixel wid
 _CAPTION_GLYPHS = " !',.0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 _CAPTION_WIDTHS = (6, 7, 6, 6, 6, 12, 9, 12, 12, 12, 12, 13, 9, 14, 13, 12, 11, 11, 11, 12, 9, 9, 13, 12, 6, 8, 12, 8, 16, 12, 13, 10, 14, 12, 11, 10, 11, 10, 16, 11, 10, 11)
 CAPTION_PX = 160  # widest caption line: keeps a two-line box's corners on the panel
+# ...anywhere. A caption that won't go in two of those gets a wider box, as long
+# as two lines do it then: it goes where it fits, the middle (comic._Caption.bands).
+WIDE_PX = 180
+_WIDE_CHARS = 18
 
 
 def text_px(text):
@@ -73,6 +77,16 @@ def wrap(text, width=_BANNER_CHARS, px=CAPTION_PX):
     return lines
 
 
+def caption_lines(text):
+    """`text`'s lines for captions: two to a caption, wide if that keeps it to one."""
+    lines = wrap(text)
+    if len(lines) > 2:
+        wide = wrap(text, _WIDE_CHARS, WIDE_PX)
+        if len(wide) <= 2:
+            return wide
+    return lines
+
+
 def beats(news, icon=None):
     """The beats that show `news` (a story.News). `icon(name)` gives what a
     thought bubble draws for a scene_art name (SceneView.icon); without it the
@@ -89,7 +103,7 @@ def beats(news, icon=None):
             make, _before, after = finale.CUTSCENES[name]
             shown.extend(make(min(news.parade, finale.MAX_TOWER)))
             shot = after
-        lines = wrap(text)
+        lines = caption_lines(text)
         # A caption holds two lines; anything longer runs on into the next.
         for i in range(0, len(lines), 2):
             shown.append(Beat(caption="\n".join(lines[i:i + 2]), shot=shot))
@@ -105,6 +119,9 @@ def beats(news, icon=None):
     if news.call is not None:
         word, direction = news.call
         shown.append(Beat(speech=word, tail=_CALL_TAILS[direction]))
+    if news.score:
+        shown.append(Beat(score=tuple((icon(name) if icon is not None else name, count, new)
+                                      for name, count, new in news.score)))
     return shown
 
 

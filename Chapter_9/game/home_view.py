@@ -40,6 +40,7 @@ import scene_art
 import story
 from escape import (BOLT, CALM, CLOSE_SHOTS, CLOSEUP, DASH, GONE, NAME, PAUSE, PEEK, POP,
                     RATTLE, RUN_S, bolt_at, home_at)
+from walk import Steady
 
 _BACKDROP = 0x101018  # nav_view's background, so a cut reads as the same panel
 _TITLE_COLOR = 0xDAD45E
@@ -168,7 +169,8 @@ class HomeView:
         self._escape = None
         self._shot = None
         self._shot_at = 0.0
-        self._homecoming = None  # (species, edge, since): hopping home (come_home)
+        self._homecoming = None  # (species, edge): hopping home (come_home)
+        self._home_clock = Steady()  # its time in, on the walk-ins' clock (cd-342.57)
 
     def _emanata(self, sheet, palette, name):
         """One of _GLYPHS, at 2x, from the shared sheet."""
@@ -218,7 +220,8 @@ class HomeView:
     def come_home(self, species, edge, now):
         """The critter you just brought home comes in by `edge`, hops about the
         rug and up onto its box (escape.home_at, cd-342.52)."""
-        self._homecoming = (species, edge, now)
+        self._homecoming = (species, edge)
+        self._home_clock.start(now)
 
     def set_escape(self, escape):
         """The critter the next escape cutscene is about (a story.Escape)."""
@@ -259,14 +262,14 @@ class HomeView:
     # ------------------------------------------------------------------ #
 
     def _draw_homecoming(self, now):
-        species, edge, since = self._homecoming
+        species, edge = self._homecoming
         slot = self._species_slot.get(species)
         if slot is None:
             self._homecoming = None
             return
         x, y = SLOTS[slot]
         sitter = self._sitters[slot]
-        t = now - since
+        t = self._home_clock.tick(now)
         rx, ry, ux, _uy, leg = home_at((x, y - _ON_BOX), edge, t)
         if t >= RUN_S:  # sitting on its box
             self._homecoming = None

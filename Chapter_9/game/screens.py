@@ -25,6 +25,8 @@ from story import News
 class TagScreen:
     """FOR <PLAYER>, FROM CHRIS (gift_tag.py), until a tap or its time is up."""
 
+    busy = False  # nothing plays on its own here: modes.ModeController
+
     def __init__(self, tag, tracker, tlog, next_screen):
         self.group = tag.group
         self._tag = tag
@@ -52,6 +54,8 @@ class TagScreen:
 
 class TitleScreen:
     """CHRISTMAS CRITTERS (title_view.py), until a tap starts the game."""
+
+    busy = False
 
     def __init__(self, view, tracker, tlog, next_screen):
         self.group = view.group
@@ -126,6 +130,11 @@ class GameScreen:
             self._nav.show_scene(self.hunt.scene(), now)
             self._tell(messages, now)
         return None
+
+    @property
+    def busy(self):
+        """A caption or cutscene is playing: the ornament waits for it."""
+        return self._nav.overlay_up
 
     def update(self, now):
         self._nav.update(now, self._zone)

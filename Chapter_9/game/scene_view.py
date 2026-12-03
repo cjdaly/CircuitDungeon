@@ -42,7 +42,7 @@ import scene_art
 from finale_view import FinaleView
 from home_view import HomeView
 from story import BOX_HOME, HIDING, SHELF
-from walk import bob, come_in, go_out
+from walk import Steady, bob, come_in, go_out
 
 OBJECTS = scene_art.OBJECTS
 CRITTERS = scene_art.CRITTERS
@@ -238,6 +238,7 @@ class SceneView:
         self._critter_frame = 0
         self._follower_frame = 0
         self._follow_from = None  # the edge a follower is walking in by
+        self._follow_clock = Steady()  # its time in, on the walk-ins' clock (cd-342.57)
         self._spot_top = 0
         self._revealing = False  # found just now: jumping out (reveal.reveal_at)
         self._shown_at = 0.0
@@ -245,9 +246,10 @@ class SceneView:
         self._dance = []  # (layer, (x, y) top-left it dances around)
         self._dance_at = 0.0
         self._treat_shown = None  # the treat rising out of its present, and since when
+        self._pocketed = False  # ...taken: off the scene, onto the scoreboard (cd-342.59)
         self._treat_at = 0.0
         self._visit = None  # story.Scene.visitor being walked, and since when
-        self._visit_at = 0.0
+        self._visit_clock = Steady()
         self._visitor_frame = 0
 
     def show(self, scene, now=0.0):
@@ -296,6 +298,7 @@ class SceneView:
         if scene.follower is not None:
             self._follower_frame = _first_frame(scene.follower)
         self._follow_from = scene.follower_from
+        self._follow_clock.start(now)
         self._critter.flip_x = self._follower.flip_x = False
         self._show_postgame(scene, now)
         self._plan_dance()
@@ -309,18 +312,26 @@ class SceneView:
             if self._present.pixel_shader is not palette:
                 self._present.pixel_shader = palette
             self._present[0] = self._tile_of["present open" if scene.treat else "present"]
-        self._treat_layer.hidden = scene.treat is None
-        if scene.treat != self._treat_shown:
+        if scene.treat != self._treat_shown:  # a present opened just now (or a new room)
             self._treat_shown, self._treat_at = scene.treat, now
+            self._pocketed = False
             if scene.treat is not None:
                 self._treat[0] = self._tile_of[scene.treat]
                 self._treat_layer.y = _TREAT_FROM_Y
+        self._treat_layer.hidden = scene.treat is None or self._pocketed
         if scene.visitor is not self._visit:  # the same one again: it walks on
-            self._visit, self._visit_at = scene.visitor, now
+            self._visit = scene.visitor
+            self._visit_clock.start(now)
             self._visit_layer.hidden = scene.visitor is None
             if scene.visitor is not None:
                 self._visitor_frame = _first_frame(scene.visitor[0])
                 self._wander_through(0.0)
+
+    def pocket_treat(self):
+        """The scoreboard's up: the treat you just got leaves the scene, and
+        stays gone however often the scene's shown again, till another opens."""
+        self._pocketed = True
+        self._treat_layer.hidden = True
 
     def _rise_treat(self, now):
         t = now - self._treat_at
@@ -504,11 +515,11 @@ class SceneView:
             self._lure_layer.y = _LURE_Y - bob(t, _LURE_BOB_PERIOD, _LURE_BOB_PX)
         if not self._follow_layer.hidden:
             self._follower[0] = self._follower_frame + int(t / _HOP_FRAME_S) % 2
-            self._follow(t)
+            self._follow(self._follow_clock.tick(now))
         if not self._treat_layer.hidden:
             self._rise_treat(now)
         if not self._visit_layer.hidden:
-            self._wander_through(now - self._visit_at)
+            self._wander_through(self._visit_clock.tick(now))
         for layer, (x, y) in self._dance:
             if self._revealing and layer is self._front:
                 continue  # it dances its own way first

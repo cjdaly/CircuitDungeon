@@ -17,7 +17,8 @@ Pure logic, no displayio/board imports -- runs under plain desktop Python
 (see tests/test_walk.py). Used by critter_demo.py's walk mode now; meant to
 be reused when critters really move around rooms. come_in() is a follower
 walking in behind you (scene_view, cd-342.50); go_out() is the post-game's
-wandering critter leaving again (cd-342.54).
+wandering critter leaving again (cd-342.54). Steady is the clock all the
+walk-ins run on (cd-342.57).
 """
 import math
 
@@ -26,6 +27,34 @@ from rooms import DOWN, LEFT, RIGHT, UP
 DEFAULT_SPEED = 40.0  # px / second
 DEFAULT_PAUSE = 0.6  # seconds standing still at each waypoint
 _MAX_DT = 0.25  # clamp a long gap between updates so a hiccup doesn't teleport
+STEADY_STEP = 0.1  # s: the most a Steady clock moves on in one frame
+
+
+class Steady:
+    """A clock for a walk-in: it keeps up with `now`, but moves on at most
+    STEADY_STEP a frame. Walking into a room is the slowest frame there is
+    (the room's art loads, a caption is drawn), and on the board it can take
+    most of a second: on the real clock a critter coming in would be across
+    the room before it was ever seen (Chris's playtest, 2026-12-02: Chirpy
+    coming home showed up bottom left, not in by the right). On this one the
+    slow frame only holds the walk back.
+
+    start(now) at the scene change; tick(now) -> seconds since, every frame."""
+
+    def __init__(self):
+        self.t = 0.0
+        self._last = 0.0
+
+    def start(self, now):
+        self.t = 0.0
+        self._last = now
+
+    def tick(self, now):
+        step = now - self._last
+        if step > 0:
+            self.t += step if step < STEADY_STEP else STEADY_STEP
+        self._last = now
+        return self.t
 
 
 class Patrol:
