@@ -12,6 +12,15 @@ The presents and critters come from the same sprite sheets as the game
 (SceneView.sheets()), each present in its own critter's colours: they're the
 boxes under the tree the critters are about to escape from.
 
+The sign's colours play a little show in time with TAP TO START's blink (Chris,
+2026-12-05, v1.1). One blink is a beat, MEASURE beats a bar, 4 bars round:
+bar 1, CHRISTMAS red over CRITTERS green; bar 2, the words trade colours on
+every beat, green over red first; bars 3-4, every letter alternating red and
+green, trading places on each half of the blink; then round again, from the
+top each time the title comes up. Each word is drawn once into its own small bitmap, its
+letters alternating between ink 1 and ink 2 of the word's own palette, so a
+look is just four palette colours: nothing is redrawn and no text labels kept.
+
 Small, in the board's own font, under the presents: on the right the game's
 version and which CircuitPython it runs, 'v1.0, cp10' (version.py, cd-342.55);
 on the left, mirroring it, the board's DEVICE_ID, 'ws-07' (settings.toml), so a
@@ -49,6 +58,62 @@ _DEVICE_AT = (240 - _VERSION_AT[0], _VERSION_AT[1])
 def hop_height(i, now):
     """How high critter i is off its box (px) at `now`: a wave of hops."""
     return int(_HOP_PX * abs(math.sin(math.pi * (now - i * _HOP_LAG) / _HOP_S)))
+
+
+MEASURE = 4  # beats (TAP TO START blinks, on + off) to a bar
+_RED_OVER_GREEN = ((_RED, _RED), (_GREEN, _GREEN))
+_GREEN_OVER_RED = ((_GREEN, _GREEN), (_RED, _RED))
+
+
+def sign_inks(beat, off_beat):
+    """The sign's colours on `beat` since the title came up (counting from 0)
+    and which half of the blink it is: ((CHRISTMAS ink 1, ink 2), (CRITTERS
+    ink 1, ink 2)), ink 1 being every other letter from the first."""
+    beat %= 4 * MEASURE
+    if beat < MEASURE:  # bar 1: as the title always was
+        return _RED_OVER_GREEN
+    if beat < 2 * MEASURE:  # bar 2: the words trade colours every beat
+        return _GREEN_OVER_RED if beat % 2 == 0 else _RED_OVER_GREEN
+    a, b = (_GREEN, _RED) if off_beat else (_RED, _GREEN)  # bars 3-4: the letters
+    return (a, b), (b, a)  # CHRISTMAS starts red, CRITTERS green
+
+
+def letter_inks(text, first):
+    """Which ink (1 or 2) each letter of `text` gets, alternating from `first`;
+    a space takes none (0) and doesn't break the alternation."""
+    inks, ink = [], first
+    for ch in text:
+        if ch == " ":
+            inks.append(0)
+            continue
+        inks.append(ink)
+        ink = 3 - ink
+    return inks
+
+
+def word_bitmap(displayio, font, text, first):
+    """`text` in `font`, set as bitmap_label sets it, into a new Bitmap whose
+    letters alternate between values 1 and 2 (letter_inks) on a 0 background."""
+    _, box_h, _, box_dy = font.get_bounding_box()
+    baseline = box_h + box_dy
+    glyphs = [font.get_glyph(ord(ch)) for ch in text]
+    width = sum(g.shift_x for g in glyphs if g is not None)
+    bitmap = displayio.Bitmap(width, box_h, 3)
+    cursor = 0
+    for glyph, ink in zip(glyphs, letter_inks(text, first)):
+        if glyph is None:
+            continue
+        top = baseline - glyph.dy - glyph.height
+        source = glyph.bitmap
+        for gy in range(glyph.height):
+            y = top + gy
+            if 0 <= y < box_h:
+                for gx in range(glyph.width):
+                    x = cursor + glyph.dx + gx
+                    if 0 <= x < width and source[gx, gy]:
+                        bitmap[x, y] = ink
+        cursor += glyph.shift_x
+    return bitmap
 
 
 def _small_label(Label, text, anchor_x, at):
@@ -101,14 +166,24 @@ class TitleView:
             self.group.append(box)
             self._critters.append((critter, first_frame(sprite)))
 
-        # The sign: two lines on a yellow comic caption box with an ink border.
+        # The sign: two lines on a yellow comic caption box with an ink border,
+        # each word's letters alternating ink 1 / ink 2 of its own palette.
         font = comic_fonts.title()
-        lines = [Label(font, text=text, color=color, anchor_point=(0.5, 0.5),
-                       anchored_position=(width // 2, y))
-                 for text, color, y in (("CHRISTMAS", _RED, _SIGN_Y[0]),
-                                        ("CRITTERS", _GREEN, _SIGN_Y[1]))]
-        w = max(line.bounding_box[2] for line in lines) + 2 * _SIGN_PAD_X
-        h = _SIGN_Y[1] - _SIGN_Y[0] + lines[0].bounding_box[3] + 2 * _SIGN_PAD_Y
+        self._inks = []  # CHRISTMAS's palette, CRITTERS's
+        self._shown = None  # the sign_inks() now on screen
+        self._start = None  # the beat the title came up on
+        lines, sizes = [], []
+        for text, y in (("CHRISTMAS", _SIGN_Y[0]), ("CRITTERS", _SIGN_Y[1])):
+            inks = displayio.Palette(3)
+            inks.make_transparent(0)
+            self._inks.append(inks)
+            bitmap = word_bitmap(displayio, font, text, 1)
+            sizes.append((bitmap.width, bitmap.height))
+            lines.append(displayio.TileGrid(bitmap, pixel_shader=inks,
+                                            x=width // 2 - bitmap.width // 2,
+                                            y=y - bitmap.height // 2))
+        w = max(sw for sw, _ in sizes) + 2 * _SIGN_PAD_X
+        h = _SIGN_Y[1] - _SIGN_Y[0] + sizes[0][1] + 2 * _SIGN_PAD_Y
         top = (_SIGN_Y[0] + _SIGN_Y[1]) // 2 - h // 2
         ink, fill = displayio.Palette(1), displayio.Palette(1)
         ink[0], fill[0] = _INK, _SIGN_FILL
@@ -131,10 +206,21 @@ class TitleView:
     def show(self):
         """Put the title art in the shared bitmap (after another screen used it)."""
         self._view.hidden = not self._backdrop.show_file(FILE)
+        self._start = None  # the colour show starts over
 
     def update(self, now):
         for i, (critter, frame) in enumerate(self._critters):
             critter.y = _BOX_Y - _ON_BOX - hop_height(i, now)
             critter[0] = frame + int(now / _FRAME_S) % 2
-        self._tap.hidden = int(now / _BLINK_S) % 2 == 1
+        beat = int(now / _BLINK_S)
+        off_beat = beat % 2 == 1
+        self._tap.hidden = off_beat
+        if self._start is None:
+            self._start = beat - beat % 2  # a whole blink: TAP TO START's on half
+        shown = sign_inks((beat - self._start) // 2, off_beat)
+        if shown != self._shown:  # a palette write redraws its word: only on a change
+            for word, (inks, colors) in enumerate(zip(self._inks, shown)):
+                if self._shown is None or self._shown[word] != colors:
+                    inks[1], inks[2] = colors
+            self._shown = shown
         self._snow.update(now)

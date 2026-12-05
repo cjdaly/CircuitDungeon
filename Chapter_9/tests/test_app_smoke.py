@@ -35,11 +35,14 @@ class _Group(list):
 
 
 class _Bitmap:
-    def __init__(self, *a, **k):
-        pass
+    def __init__(self, width=0, height=0, *a, **k):
+        self.width, self.height = width, height
 
     def __setitem__(self, position, value):
         pass
+
+    def __getitem__(self, position):
+        return 1
 
 
 class _Palette(dict):
@@ -75,10 +78,23 @@ class _Shape:
         self.__dict__.update(kw)
 
 
+class _Glyph:
+    width, height, dx, dy, shift_x = 10, 18, 0, 0, 12
+
+    def __init__(self):
+        self.bitmap = _Bitmap(self.width, self.height, 2)
+
+
 class _Font:
     def __init__(self, path):
         if not os.path.exists(os.path.join(_GAME_DIR, path)):  # relative, as on the device
             raise OSError("no font file: " + path)
+
+    def get_bounding_box(self):
+        return (23, 21, -1, -2)
+
+    def get_glyph(self, code):
+        return _Glyph()
 
     def load_glyphs(self, glyphs):
         pass
@@ -655,6 +671,14 @@ class TestAppSmoke(unittest.TestCase):
         self.assertFalse(r.backlight.value)
 
 
+def _title_mark():
+    """The title's version line ('v1.1' off the board): always showing, unlike
+    TAP TO START, and the sign's words are bitmaps, not labels."""
+    import version
+
+    return version.label()
+
+
 class TestTitle(unittest.TestCase):
     """The title screen: up at start, until a tap starts the game (cd-342.34)."""
 
@@ -671,15 +695,14 @@ class TestTitle(unittest.TestCase):
     def test_starts_on_the_title_not_the_game(self):
         run = _Run(seconds=3.0, title=True)
         first = run.groups[0]
-        self.assertIn("CHRISTMAS", self._texts(first))
-        self.assertIn("CRITTERS", self._texts(first))
+        self.assertIn(_title_mark(), self._texts(first))
         self.assertIs(run.groups[-1], first)  # still the title: nobody tapped
 
     def test_a_tap_starts_the_game(self):
         run = _Run(windows=[(2.0, 2.1, _CENTER)], seconds=4.0, title=True)
         title, last = run.groups[0], run.groups[-1]
         self.assertIsNot(last, title)
-        self.assertNotIn("CHRISTMAS", self._texts(last))
+        self.assertNotIn(_title_mark(), self._texts(last))
         run.nav_group = last
         self.assertEqual(run.room(), "LIVING ROOM")
 
@@ -740,7 +763,7 @@ class TestGiftTag(unittest.TestCase):
         first, last = run.groups[0], run.groups[-1]
         self.assertIn("TEST1", self._texts(first))
         self.assertIn("FROM CHRIS", self._texts(first))
-        self.assertIn("CHRISTMAS", self._texts(last))
+        self.assertIn(_title_mark(), self._texts(last))
         shown = sum(1 for group in run.groups if group is first) * 0.05
         self.assertAlmostEqual(shown, 10.0, delta=0.2)
 
@@ -757,17 +780,17 @@ class TestGiftTag(unittest.TestCase):
         run = _Run(windows=[(1.0, 1.1, _CENTER)], seconds=2.0, title=True)
         last = run.groups[-1]
         self.assertIsNot(last, run.groups[0])
-        self.assertIn("CHRISTMAS", self._texts(last))
+        self.assertIn(_title_mark(), self._texts(last))
 
     def test_a_second_tap_starts_the_game(self):
         run = _Run(windows=[(1.0, 1.1, _CENTER), (2.0, 2.1, _CENTER)], seconds=3.0, title=True)
-        self.assertNotIn("CHRISTMAS", self._texts(run.groups[-1]))
+        self.assertNotIn(_title_mark(), self._texts(run.groups[-1]))
         self.assertNotIn("TEST1", self._texts(run.groups[-1]))
 
     def test_no_player_no_tag(self):
         os.environ.pop("PLAYER", None)
         run = _Run(seconds=1.0, title=True)
-        self.assertIn("CHRISTMAS", self._texts(run.groups[0]))
+        self.assertIn(_title_mark(), self._texts(run.groups[0]))
 
 
 if __name__ == "__main__":

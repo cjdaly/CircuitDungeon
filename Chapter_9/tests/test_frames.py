@@ -72,12 +72,11 @@ PATHS = {
     # The room's name, on arriving.
     "room name": (_LOOP + ("room_banner:RoomLabel.show",), _SET_TEXT),
     # Start-up: the labels built under Game.__init__ -- the gift tag's words,
-    # the title's, and the game screen's own (built empty, to reuse).
+    # the title's version line (its sign is bitmaps, not labels), and the
+    # game screen's own (built empty, to reuse).
     "gift tag": (_START + ("app:Game._gift_tag", "gift_tag:GiftTag.__init__",
                            "gift_tag:GiftTag._words", "gift_tag:GiftTag._name_labels",
                            "gift_tag:GiftTag._name_labels.<listcomp>"), _NEW_LABEL),
-    "title": (_START + ("app:Game._screens", "title_view:TitleView.__init__",
-                        "title_view:TitleView.__init__.<listcomp>"), _NEW_LABEL),
     "title version": (_START + ("app:Game._screens", "title_view:TitleView.__init__",
                                 "title_view:_small_label"), _NEW_LABEL),
     "comic stage": (_START + ("nav_view:NavView.__init__", "comic:Stage.__init__",

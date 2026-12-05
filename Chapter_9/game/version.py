@@ -8,7 +8,7 @@ which CircuitPython runs it (cp10, cp11): the two behave differently enough
 """
 import sys
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 def firmware(impl=sys.implementation):

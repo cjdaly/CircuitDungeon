@@ -163,6 +163,17 @@ class _Glyph:
         self.width, self.height, self.dx, self.dy = width, height, dx, dy
         self.rows = rows  # list of ints, MSB first
 
+    @property
+    def bitmap(self):
+        """The glyph as a 0/1 Bitmap, like adafruit_bitmap_font's Glyph.bitmap."""
+        bitmap = Bitmap(self.width, self.height, 2)
+        span = ((self.width + 7) // 8) * 8
+        for row, bits in enumerate(self.rows):
+            for col in range(self.width):
+                if bits >> (span - 1 - col) & 1:
+                    bitmap[col, row] = 1
+        return bitmap
+
 
 class BdfFont:
     def __init__(self, path):

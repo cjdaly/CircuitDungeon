@@ -146,7 +146,14 @@ def scenes():
         yield "t0_tag_" + gift_tag.clean_name(name).split()[0].lower(), fake_display.render(
             gift_tag.GiftTag(name).group)
 
+    # v1.1's colour show: bar 1 red over green, bar 2's first beat green over
+    # red, then the alternating letters on and off the beat
+    import title_view
+
     yield "t1_title", title_scene()
+    yield "t2_title_swapped", title_scene(beat=title_view.MEASURE)
+    yield "t3_title_letters", title_scene(beat=2 * title_view.MEASURE)
+    yield "t4_title_letters_beat", title_scene(beat=2 * title_view.MEASURE, off_beat=True)
 
     # The opening escape, a beat at a time.
     s = Session()
@@ -241,9 +248,10 @@ def scenes():
     yield from postgame_scenes()
 
 
-def title_scene(art="drawn"):
+def title_scene(art="drawn", beat=0, off_beat=False):
     """CHRISTMAS CRITTERS, with the version under the presents as a cp10 board shows it
-    (cd-342.55)."""
+    (cd-342.55); the sign `beat` blinks after the title came up (from 0), on or
+    off the beat (v1.1's colour show)."""
     import types
 
     import nav_view
@@ -263,7 +271,8 @@ def title_scene(art="drawn"):
     finally:
         version.firmware, version.label = firmware, label
     view.show()
-    view.update(0.2)
+    view.update(0.0)  # the title comes up
+    view.update((2 * beat + off_beat) * title_view._BLINK_S + 0.2)
     return fake_display.render(view.group)
 
 

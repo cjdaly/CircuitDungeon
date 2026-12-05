@@ -182,7 +182,7 @@ def reset(uid):
     import serial
 
     unmount(uid)
-    s = to_repl(port_of(uid))
+    s = to_repl(wait_for("its serial port", lambda: port_of(uid), 30))
     s.write(b"import microcontroller; microcontroller.reset()\r\n")
     time.sleep(0.5)
     try:
@@ -197,7 +197,7 @@ def reset(uid):
 
 def safe_mode_reason(uid):
     """'safe mode: <reason>' if the board is in safe mode, else ''."""
-    s = to_repl(port_of(uid))
+    s = to_repl(wait_for("its serial port", lambda: port_of(uid), 30))
     s.write(b"import supervisor; print('SM=' + str(supervisor.runtime.safe_mode_reason))\r\n")
     time.sleep(1.0)
     out = s.read(4096).decode(errors="replace")
