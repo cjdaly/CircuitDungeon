@@ -17,7 +17,14 @@ Steps: flash the firmware in tools/golden.json, wait for its CIRCUITPY drive,
 install exactly the golden libraries, write settings.toml, deploy game/ (which
 also removes a new drive's code.py, which would otherwise run instead of
 main.py), clear the nvm drain log, take a hardware fingerprint, reset, and
-wait for "Ch9 ready". The fingerprint (chip IDs on the I2C bus, flash size,
+wait for "Ch9 ready".
+
+After the flash the board is found by its USB serial number (the UID in
+boot_out.txt), not a /dev path: the port goes away and comes back on every
+reset. Before each reset its drive is unmounted, so macOS doesn't see a USB
+stick pulled out (that once left the Mac's disk service stuck). If the board
+comes up in safe mode -- a reset after using the hardware has hard-faulted on
+CircuitPython 11 beta.0, cd-342.62 -- it says so and resets once more. The fingerprint (chip IDs on the I2C bus, flash size,
 the RP2350's unique ID, firmware) is saved to Chapter_9/units/<id>.json so
 the units can be compared.
 """
@@ -94,10 +101,6 @@ def volumes():
     return set(glob.glob("/Volumes/CIRCUITPY*"))
 
 
-def ports():
-    return set(glob.glob("/dev/cu.usbmodem*"))
-
-
 def wait_for(what, check, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
@@ -145,14 +148,86 @@ def run_paste(port, code, wait):
     return out.decode(errors="replace")
 
 
-def reset(port):
-    s = to_repl(port)
+def port_of(uid):
+    """The board's serial port by USB serial number (boot_out.txt's UID), or None."""
+    import serial.tools.list_ports
+
+    for port in serial.tools.list_ports.comports():
+        if (port.serial_number or "").upper() == uid.upper():
+            return port.device
+    return None
+
+
+def unmount(uid):
+    """Unmount the board's drive if macOS has it mounted (found by its UID)."""
+    for volume in volumes():
+        try:
+            with open(os.path.join(volume, "boot_out.txt")) as f:
+                if "UID:" + uid.upper() not in f.read().upper():
+                    continue
+        except OSError:
+            continue
+        try:
+            done = subprocess.run(["diskutil", "unmount", volume], capture_output=True,
+                                  text=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            sys.exit("diskutil unmount {} hung: the Mac's disk service is stuck; "
+                     "the board is left alone".format(volume))
+        if done.returncode:
+            sys.exit("couldn't unmount {}: {}".format(volume, done.stderr.strip()))
+
+
+def reset(uid):
+    """Unmount the drive, reset the board, and wait for its port to come back."""
+    import serial
+
+    unmount(uid)
+    s = to_repl(port_of(uid))
     s.write(b"import microcontroller; microcontroller.reset()\r\n")
     time.sleep(0.5)
     try:
         s.close()
-    except OSError:
+    except (OSError, serial.SerialException):
         pass
+    end = time.time() + 5  # it may already be gone and back
+    while port_of(uid) and time.time() < end:
+        time.sleep(0.2)
+    return wait_for("its serial port after the reset", lambda: port_of(uid), 30)
+
+
+def safe_mode_reason(uid):
+    """'safe mode: <reason>' if the board is in safe mode, else ''."""
+    s = to_repl(port_of(uid))
+    s.write(b"import supervisor; print('SM=' + str(supervisor.runtime.safe_mode_reason))\r\n")
+    time.sleep(1.0)
+    out = s.read(4096).decode(errors="replace")
+    s.close()
+    reason = next((ln[3:].strip() for ln in out.splitlines() if ln.startswith("SM=")), "")
+    return "" if not reason or reason.endswith(".NONE") else "safe mode: " + reason
+
+
+def read_boot(uid, seconds):
+    """What the board prints for `seconds` after a reset, up to "Ch9 ready" or
+    safe mode. Rides out the port dropping and coming back."""
+    import serial
+
+    out, s = b"", None
+    end = time.time() + seconds
+    while time.time() < end and b"Ch9 ready" not in out and b"safe mode" not in out:
+        try:
+            if s is None:
+                port = port_of(uid)
+                if port is None:
+                    time.sleep(0.5)
+                    continue
+                s = serial_open(port)
+            out += s.read(4096)
+        except (OSError, serial.SerialException):
+            s = None
+            time.sleep(0.5)
+    if s is not None:
+        s.close()
+    return out.decode(errors="replace")
 
 
 def write_settings(volume, values):
@@ -188,9 +263,8 @@ def main():
     lib_src = os.path.join(bundle_dir, "lib")
 
     step("flash CircuitPython " + fw["version"])
-    vols_before, ports_before = volumes(), ports()
+    vols_before = volumes()
     if args.port:
-        ports_before.discard(args.port)
         s = to_repl(args.port)
         s.write(b"import microcontroller; microcontroller.on_next_reset("
                 b"microcontroller.RunMode.UF2); microcontroller.reset()\r\n")
@@ -209,10 +283,14 @@ def main():
                       lambda: next(iter(volumes() - vols_before), None), 90)
     wait_for("boot_out.txt", lambda: os.path.exists(os.path.join(volume, "boot_out.txt")))
     time.sleep(2)
-    banner = open(os.path.join(volume, "boot_out.txt")).readline().strip()
+    boot_out = open(os.path.join(volume, "boot_out.txt")).read()
+    banner = boot_out.splitlines()[0].strip()
     print(volume, "->", banner)
     if fw["version"] not in banner:
         sys.exit("wrong firmware on the board: " + banner)
+    uid = next(ln.split(":", 1)[1].strip() for ln in boot_out.splitlines()
+               if ln.startswith("UID:"))
+    print("UID", uid)
 
     step("libraries")
     lib = os.path.join(volume, "lib")
@@ -260,10 +338,11 @@ def main():
     subprocess.run(["diskutil", "eject", volume], check=True, stdout=subprocess.DEVNULL)
 
     step("fingerprint + clear the drain log")
-    port = wait_for("its serial port", lambda: next(iter(ports() - ports_before), None), 30)
+    wait_for("its serial port", lambda: port_of(uid), 30)
+    port = reset(uid)  # run the freshly written code once, with autoreload now off
     print("port", port)
-    reset(port)  # run the freshly written code once, with autoreload now off
     time.sleep(6)
+    port = wait_for("its serial port", lambda: port_of(uid), 30)
     out = run_paste(port, _FINGERPRINT, 25)
     line = next((ln for ln in out.splitlines() if ln.startswith("FP:")), None)
     if line is None:
@@ -279,17 +358,19 @@ def main():
     print(json.dumps(fp, indent=2, sort_keys=True))
 
     step("start the game")
-    reset(port)
-    time.sleep(2)
-    s = wait_for("the port after reset", lambda: os.path.exists(port) and serial_open(port), 30)
-    out = b""
-    end = time.time() + 25
-    while time.time() < end and b"Ch9 ready" not in out:
-        out += s.read(4096)
-    text = out.decode(errors="replace")
-    print("\n".join(ln for ln in text.splitlines() if "ticks=" not in ln and ln.strip())[-800:])
-    if "Ch9 ready" not in text:
-        sys.exit("FAILED: no 'Ch9 ready' within 25 s")
+    for attempt in (1, 2):
+        reset(uid)
+        text = read_boot(uid, 30)
+        print("\n".join(ln for ln in text.splitlines() if "ticks=" not in ln and ln.strip())[-800:])
+        if "Ch9 ready" in text:
+            break
+        if "safe mode" not in text:  # its banner may have gone by unseen: ask
+            text += safe_mode_reason(uid)
+        if "safe mode" in text and attempt == 1:
+            print("\nthe board came up in SAFE MODE (cd-342.62): resetting once more")
+            continue
+        sys.exit("FAILED: no 'Ch9 ready' within 30 s" + (" (safe mode)" if "safe mode" in text
+                                                         else ""))
     print("\n{} is provisioned: {} on CircuitPython {}".format(args.id, args.player, fw["version"]))
 
 

@@ -683,6 +683,37 @@ class TestTitle(unittest.TestCase):
         run.nav_group = last
         self.assertEqual(run.room(), "LIVING ROOM")
 
+    def test_the_device_id_sits_bottom_left_mirroring_the_version(self):
+        # Chris, 2026-12-04: DEVICE_ID under the presents on the left, the
+        # version on the right, same font and colour.
+        saved = os.environ.get("DEVICE_ID")
+        os.environ["DEVICE_ID"] = "ws-07"
+        try:
+            run = _Run(seconds=1.0, title=True)
+        finally:
+            if saved is None:
+                os.environ.pop("DEVICE_ID", None)
+            else:
+                os.environ["DEVICE_ID"] = saved
+        labels = {lb.text: lb for lb in run.visible_labels(run.groups[0])}
+        device = labels["ws-07"]
+        version = [lb for text, lb in labels.items() if text.startswith("v")][0]
+        self.assertEqual(device.anchor_point, (0.0, 0.5))
+        self.assertEqual(version.anchor_point, (1.0, 0.5))
+        self.assertEqual(device.anchored_position[1], version.anchored_position[1])
+        self.assertEqual(device.anchored_position[0], 240 - version.anchored_position[0])
+        self.assertEqual(device.color, version.color)
+
+    def test_no_device_id_no_label(self):
+        saved = os.environ.pop("DEVICE_ID", None)
+        try:
+            run = _Run(seconds=1.0, title=True)
+        finally:
+            if saved is not None:
+                os.environ["DEVICE_ID"] = saved
+        self.assertFalse([lb for lb in run.visible_labels(run.groups[0])
+                          if lb.text.startswith("ws-")])
+
     def test_the_touch_that_wakes_a_dark_title_does_not_start_the_game(self):
         # dark after the interactive timeout; a touch then only lights it.
         run = _Run(windows=[(125.0, 125.1, _CENTER)], seconds=128.0, title=True)

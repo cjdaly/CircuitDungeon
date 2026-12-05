@@ -258,7 +258,8 @@ def title_scene(art="drawn"):
         world, hunt = _game("cat")
         nav = nav_view.NavView(240, 240, _art_root(art))
         cast = [(c.species, c.sprite) for c in hunt._critters.values()]
-        view = title_view.TitleView(nav.backdrop, nav.sprite_sheets(), cast, 240, 240)
+        view = title_view.TitleView(nav.backdrop, nav.sprite_sheets(), cast, 240, 240,
+                                    device_id="ws-01")
     finally:
         version.firmware, version.label = firmware, label
     view.show()

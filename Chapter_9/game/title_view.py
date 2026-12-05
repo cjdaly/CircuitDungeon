@@ -12,8 +12,10 @@ The presents and critters come from the same sprite sheets as the game
 (SceneView.sheets()), each present in its own critter's colours: they're the
 boxes under the tree the critters are about to escape from.
 
-Small, in the board's own font, right-aligned under the presents: the game's
-version and which CircuitPython it runs, 'v1.0, cp10' (version.py, cd-342.55).
+Small, in the board's own font, under the presents: on the right the game's
+version and which CircuitPython it runs, 'v1.0, cp10' (version.py, cd-342.55);
+on the left, mirroring it, the board's DEVICE_ID, 'ws-07' (settings.toml), so a
+board says which one it is.
 """
 import math
 
@@ -39,6 +41,9 @@ _BLINK_S = 0.6
 # and TAP TO START, in ink like it, its right end inside the round panel.
 # (Chris picked this over the houses' walls and roofs, 2026-12-01.)
 _VERSION_AT = (207, 199)
+# The device id mirrors it: left-aligned, its left end as far in from the
+# left edge as the version's right end is from the right (Chris, 2026-12-04).
+_DEVICE_AT = (240 - _VERSION_AT[0], _VERSION_AT[1])
 
 
 def hop_height(i, now):
@@ -46,22 +51,23 @@ def hop_height(i, now):
     return int(_HOP_PX * abs(math.sin(math.pi * (now - i * _HOP_LAG) / _HOP_S)))
 
 
-def _version_label(Label):
-    """'v1.0, cp10' in the built-in font, no background."""
+def _small_label(Label, text, anchor_x, at):
+    """A line under the presents ('v1.0, cp10', 'ws-07'): the built-in font, in
+    ink, no background. anchor_x 1.0 puts its right end at `at`, 0.0 its left."""
     import terminalio
 
-    import version
-
-    return Label(terminalio.FONT, text=version.label(), color=_INK, anchor_point=(1.0, 0.5),
-                 anchored_position=_VERSION_AT)
+    return Label(terminalio.FONT, text=text, color=_INK, anchor_point=(anchor_x, 0.5),
+                 anchored_position=at)
 
 
 class TitleView:
     """Owns `.group`. show() when it comes up; update(now) every frame."""
 
-    def __init__(self, backdrop, sheets, cast, width=240, height=240):
+    def __init__(self, backdrop, sheets, cast, width=240, height=240, device_id=None):
         """`backdrop`: the shared backdrop.Backdrop. `sheets`: SceneView.sheets().
-        `cast`: (species, sprite id) for each critter, in present order."""
+        `cast`: (species, sprite id) for each critter, in present order.
+        `device_id`: settings.toml's DEVICE_ID ('ws-07'), shown bottom left; None
+        shows nothing there."""
         import displayio
         import vectorio
         from adafruit_display_text.bitmap_label import Label
@@ -116,7 +122,11 @@ class TitleView:
         self._tap = Label(comic_fonts.caption(), text="TAP TO START", color=_INK,
                           anchor_point=(0.5, 0.5), anchored_position=(width // 2, _TAP_Y))
         self.group.append(self._tap)
-        self.group.append(_version_label(Label))
+        import version
+
+        self.group.append(_small_label(Label, version.label(), 1.0, _VERSION_AT))
+        if device_id:
+            self.group.append(_small_label(Label, device_id, 0.0, _DEVICE_AT))
 
     def show(self):
         """Put the title art in the shared bitmap (after another screen used it)."""

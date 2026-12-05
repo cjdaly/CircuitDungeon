@@ -79,7 +79,7 @@ PATHS = {
     "title": (_START + ("app:Game._screens", "title_view:TitleView.__init__",
                         "title_view:TitleView.__init__.<listcomp>"), _NEW_LABEL),
     "title version": (_START + ("app:Game._screens", "title_view:TitleView.__init__",
-                                "title_view:_version_label"), _NEW_LABEL),
+                                "title_view:_small_label"), _NEW_LABEL),
     "comic stage": (_START + ("nav_view:NavView.__init__", "comic:Stage.__init__",
                               "comic:_Caption.__init__", "comic:_Lines.__init__"), _NEW_LABEL),
     "escape title label": (_START + ("nav_view:NavView.__init__", "scene_view:SceneView.__init__",

@@ -136,7 +136,8 @@ class Game:
         import title_view
 
         cast = [(critter.species, critter.sprite) for critter in roster.all()]
-        view = title_view.TitleView(nav.backdrop, nav.sprite_sheets(), cast, width, height)
+        view = title_view.TitleView(nav.backdrop, nav.sprite_sheets(), cast, width, height,
+                                    device_id=settings.device_id)
         screen = TitleScreen(view, tracker, self._tlog, self._game)
         if tag is not None:
             screen = TagScreen(tag, tracker, self._tlog, screen)
