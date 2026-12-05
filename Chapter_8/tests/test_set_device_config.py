@@ -52,11 +52,11 @@ class TestUpdate(unittest.TestCase):
         self.settings.write_text(
             '# some unrelated setting\nCIRCUITPY_WIFI_SSID = "home"\n'
         )
-        sdc.update(self.settings, {"DEVICE_ID": "ws-monica"})
+        sdc.update(self.settings, {"DEVICE_ID": "ws-01"})
         text = self.settings.read_text()
         self.assertIn("# some unrelated setting", text)
         self.assertIn('CIRCUITPY_WIFI_SSID = "home"', text)
-        self.assertIn('DEVICE_ID = "ws-monica"', text)
+        self.assertIn('DEVICE_ID = "ws-01"', text)
 
     def test_appends_without_trailing_newline_in_prior_file(self):
         self.settings.write_text('CIRCUITPY_WIFI_SSID = "home"')  # no trailing \n
@@ -93,14 +93,14 @@ class TestMainCli(unittest.TestCase):
     def test_writes_id_and_battery_fields(self):
         self._run(
             [
-                "--id", "ws-monica",
+                "--id", "ws-01",
                 "--battery-product", "adafruit-4236",
                 "--battery-mah", "420",
                 str(self.target),
             ]
         )
         text = (self.target / "settings.toml").read_text()
-        self.assertIn('DEVICE_ID = "ws-monica"', text)
+        self.assertIn('DEVICE_ID = "ws-01"', text)
         self.assertIn('BATTERY_PRODUCT = "adafruit-4236"', text)
         self.assertIn('BATTERY_MAH = "420"', text)
 

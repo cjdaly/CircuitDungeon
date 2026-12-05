@@ -28,7 +28,7 @@ game, [`Christmas Critters`](../Chapter_9) (tracked in beads under `cd-zw2`).
   `board.BAT_ADC` for a rough charge estimate. This board has no fuel-gauge
   IC, so it's a voltage-to-percent guess, not exact -- untested on-device.
 * **Per-device config** (`tools/set_device_config.py`, `cd-bp3.7`) -- writes
-  a device id (`ws-1`, `ws-monica`, ...) and battery product/mAh into the
+  a device id (`ws-1`, `ws-01`, ...) and battery product/mAh into the
   device's `settings.toml`, set once at unboxing and untouched by later
   deploys. Fleet-level record lives in `../rpi-fleet`'s `INVENTORY.md`.
 * **Ch9 prototyping** (`game/rooms.py`, `game/edge_gesture.py`,

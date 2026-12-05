@@ -4,7 +4,7 @@
 settings.toml -- cd-bp3.7.
 
 Each Waveshare RP2350-Touch-LCD-1.28 unit needs a persistent DEVICE_ID
-(ws-1, ws-2, ws-monica, ...) and battery details (Adafruit product number +
+(ws-1, ws-2, ws-01, ...) and battery details (Adafruit product number +
 mAh capacity), set once when a device is unboxed. settings.toml is
 CircuitPython's own config file, read on-device with os.getenv() -- see
 doc/DEPLOY.md. deploy.sh never touches it (it's excluded from the rsync
@@ -17,7 +17,7 @@ left exactly as they are. Safe to re-run to update just one field, e.g.
 swapping a battery without re-entering the device id.
 
 Usage:
-    tools/set_device_config.py --id ws-monica \\
+    tools/set_device_config.py --id ws-01 \\
         --battery-product adafruit-4236 --battery-mah 420
     tools/set_device_config.py --id ws-2 [/Volumes/CIRCUITPY]
     tools/set_device_config.py --show [/Volumes/CIRCUITPY]
@@ -84,7 +84,7 @@ def show(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--id", dest="device_id", help="DEVICE_ID, e.g. ws-1 or ws-monica")
+    parser.add_argument("--id", dest="device_id", help="DEVICE_ID, e.g. ws-1 or ws-01")
     parser.add_argument("--battery-product", help='e.g. "adafruit-4236"')
     parser.add_argument("--battery-mah", type=int, help="battery capacity in mAh")
     parser.add_argument("--show", action="store_true", help="print current config, don't write")

@@ -44,10 +44,10 @@ CIRCUITPY/
    ```
 4. **Device identity + battery info** (`cd-bp3.7`) — every unit gets a
    `DEVICE_ID` (Chris tells you which one when unboxing — `ws-1`, `ws-2`,
-   or a name like `ws-monica`) and its battery's Adafruit product number +
+   or a gift unit like `ws-01`) and its battery's Adafruit product number +
    mAh capacity, written into `settings.toml`:
    ```
-   Chapter_8/tools/set_device_config.py --id ws-monica \
+   Chapter_8/tools/set_device_config.py --id ws-01 \
        --battery-product adafruit-4236 --battery-mah 420
    ```
    `settings.toml` is CircuitPython's own config file (read on-device with
