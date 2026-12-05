@@ -1,8 +1,8 @@
 {
-  "_comment": "The setup every Ch9 unit gets (cd-342.32). provision.py reads this. 10.3.1 + the 20261106 10.x bundle is the current candidate (ws-2, ws-10); ws-1 runs 10.2.1 as the baseline. Change it here once testing picks a winner.",
+  "_comment": "The setup every Ch9 unit gets (cd-342.32). provision.py reads this. Chosen 2026-12-04 (cd-342.43): CircuitPython 11.0.0-beta.0 + the 20261106 10.x bundle (works on 11.x) + LIGHT_SLEEP=1. Why: light sleep at 18 MHz (cd-342.30) about halves CP10's deep-idle current -- 65 h on a 350 mAh gift battery vs 32 h on CP10 10.3.1 -- and it held overnight with no hang on battery, on a Mac's USB (ws-1) and on a wall adapter (ws-2). Fallback: 10.3.1 with LIGHT_SLEEP removed (the game feature-detects light sleep and polls instead).",
   "firmware": {
-    "version": "10.3.1",
-    "url": "https://downloads.circuitpython.org/bin/waveshare_rp2350_touch_lcd_1_28/en_US/adafruit-circuitpython-waveshare_rp2350_touch_lcd_1_28-en_US-10.3.1.uf2"
+    "version": "11.0.0-beta.0",
+    "url": "https://downloads.circuitpython.org/bin/waveshare_rp2350_touch_lcd_1_28/en_US/adafruit-circuitpython-waveshare_rp2350_touch_lcd_1_28-en_US-11.0.0-beta.0.uf2"
   },
   "bundle": {
     "date": "20261106",
@@ -16,8 +16,11 @@
       "adafruit_ticks.mpy"
     ]
   },
-  "vendored_libs": ["Chapter_8/vendor/qmi8658c.py"],
+  "vendored_libs": [
+    "Chapter_8/vendor/qmi8658c.py"
+  ],
   "settings": {
-    "POWER_LOG": "15"
+    "POWER_LOG": "15",
+    "LIGHT_SLEEP": "1"
   }
 }
