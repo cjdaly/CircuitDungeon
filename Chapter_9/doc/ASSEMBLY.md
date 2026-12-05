@@ -77,8 +77,10 @@ factory demo: motion-sensor numbers and a battery voltage. The Chinese line at
 the top means "long-press the screen to exit". It's a quick check that the board
 and battery work.
 
-Push the two button extenders into the tubes in the printed backplate. In the
-photos the **red** rod is **RESET** and the **blue** one is **BOOT**.
+Push the two button extenders into the tubes in the printed backplate. We
+recommend printing them **red for RESET** and **blue for BOOT** (R for Reset, B
+for Boot), as in the photos: the user guide tells people to press the red one if
+it freezes.
 
 ![Battery plugged in; extenders in the backplate](../pics/battery-in-extenders-in.jpg)
 
