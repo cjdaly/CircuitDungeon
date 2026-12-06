@@ -13,5 +13,7 @@ This is a series of experiments in making tile-based dungeon crawl type games fo
 * [Chapter 6 - Chit-chat with Claude](Chapter_6)
 * [Chapter 7 - Always a Rogue](Chapter_7)
 * [Chapter 8 - Round and Round](Chapter_8)
-* [Chapter 9 - Christmas Critters](Chapter_9)
+* ❄️ 🎄 [Chapter 9 - Christmas Critters](Chapter_9) 🆕 ⛄ 🐱 🐶 🎁 ❄️
+
+<a href="Chapter_9"><img src="pics/Ch9Splash.jpg" width="240" alt="Chapter 9: the Christmas Critters ornament at its title screen"></a>
 
