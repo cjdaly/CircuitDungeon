@@ -1,0 +1,258 @@
+# Chapter 10 — the boards
+
+Chapter 10 moves beyond the one board Chapter 9 was built for, the
+[Waveshare RP2350-Touch-LCD-1.28](https://www.waveshare.com/rp2350-touch-lcd-1.28.htm).
+Eight more Waveshare display boards were ordered on 2026-12-02. All of them run
+CircuitPython, but they have different chips, screen sizes and shapes, touch
+controllers and sensors. Two more RP2350-Touch-LCD-1.28-B boards came in the
+same order. This page collects what each new board is, from its circuitpython.org page,
+the CircuitPython board definition (`ports/espressif/boards/<id>/`) and
+Waveshare's docs. It was checked on 2026-12-06, before the boards arrived:
+see [Still to check](#still-to-check). Work on Chapter 10 is tracked in beads
+under the epic `cd-qmo` (label `ch10`).
+
+## Focus: the ESP32-S3 boards, Bluetooth and Wi-Fi
+
+Chapter 10 explores **Bluetooth and Wi-Fi**, which the RP2350 board doesn't
+have. It works with the five ESP32-S3 boards: the AMOLED-1.75, LCD-2.1 / 2.1B,
+LCD-2, LCD-1.69 and LCD-1.47 (the first five rows of [Specs](#specs)). They
+share the same chip, memory and radio, and all have touch screens.
+
+The **ESP32-C5-LCD-1.47 is ruled out** (2026-12-06): no touch, no PSRAM and only
+4 MB of flash. It stays on this page for reference.
+
+## At a glance
+
+| board (as ordered) | CircuitPython board id | chip | screen | touch | motion sensor |
+|---|---|---|---|---|---|
+| ESP32-S3-Touch-AMOLED-1.75-B | [`waveshare_esp32_s3_amoled_175`](https://circuitpython.org/board/waveshare_esp32_s3_amoled_175/) | ESP32-S3R8 | 1.75" **round AMOLED**, 466×466 | CST9217 | QMI8658 |
+| ESP32-S3-Touch-LCD-2.1 | [`waveshare_esp32_s3_touch_lcd_2_1`](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_2_1/) | ESP32-S3R8 | 2.1" **round** IPS, 480×480 | CST820 | QMI8658 |
+| ESP32-S3-Touch-LCD-2.1B | the same as the 2.1 | ESP32-S3R8 | the same, under curved (2.5D) glass | CST820 | QMI8658 |
+| ESP32-S3-Touch-LCD-2-C | [`waveshare_esp32_s3_touch_lcd_2`](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_2/) | ESP32-S3R8 | 2" IPS, 240×320 | CST816D | QMI8658 |
+| ESP32-S3-Touch-LCD-1.69 | [`waveshare_esp32_s3_touch_lcd_1_69`](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_1_69/) | ESP32-S3 | 1.69" IPS, 240×280 (rounded corners) | CST816T | QMI8658C |
+| ESP32-S3-Touch-LCD-1.47 | [`waveshare_esp32_s3_touch_lcd_1_47`](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_1_47/) | ESP32-S3R8 | 1.47" IPS, 172×320 | AXS5106L | — |
+| ESP32-S3-Touch-LCD-1.47-M | the same as the 1.47 | ESP32-S3R8 | the same | AXS5106L | — |
+| ESP32-C5-LCD-1.47-M | [`waveshare_esp32_c5_lcd_1_47`](https://circuitpython.org/board/waveshare_esp32_c5_lcd_1_47/) | **ESP32-C5** (RISC-V) | 1.47" TFT, 172×320 | **none** | — |
+| *for comparison:* RP2350-Touch-LCD-1.28 (Ch 8, 9) | [`waveshare_rp2350_touch_lcd_1_28`](https://circuitpython.org/board/waveshare_rp2350_touch_lcd_1_28/) | RP2350 | 1.28" **round** IPS, 240×240 | CST816S | QMI8658 |
+
+Every new board has Wi-Fi and Bluetooth LE, a USB-C port with native USB (the
+CIRCUITPY drive and REPL), and a screen CircuitPython sets up at start-up as
+`board.DISPLAY`.
+
+## Specs
+
+| board | CPU | SRAM | PSRAM | flash | Wi-Fi | Bluetooth | battery charging | microSD | RTC | also |
+|---|---|---|---|---|---|---|---|---|---|---|
+| AMOLED-1.75 | 2× Xtensa LX7, 240 MHz | 512 KB | 8 MB | 16 MB | 2.4 GHz, 802.11 b/g/n | 5 LE | yes (AXP2101) | yes | yes | speaker, 2 mics, PWR button |
+| LCD-2.1 / 2.1B | 2× Xtensa LX7, 240 MHz | 512 KB | 8 MB | 16 MB | 2.4 GHz, 802.11 b/g/n | 5 LE | yes, voltage sense | yes | yes | buzzer, 2nd USB-C (UART) |
+| LCD-2 | 2× Xtensa LX7, 240 MHz | 512 KB | 8 MB | 16 MB | 2.4 GHz, 802.11 b/g/n | 5 LE | yes (ETA6098) | yes | — | camera port, 22 GPIO |
+| LCD-1.69 | 2× Xtensa LX7, 240 MHz | 512 KB | 8 MB | 16 MB | 2.4 GHz, 802.11 b/g/n | 5 LE | yes (ETA6098), voltage sense | — | yes | buzzer, PWR button |
+| LCD-1.47 (S3) | 2× Xtensa LX7, 240 MHz | 512 KB | 8 MB | 16 MB | 2.4 GHz, 802.11 b/g/n | 5 LE | **none** (no battery header) | yes | — | |
+| C5 LCD-1.47 | 1× RISC-V, 240 MHz, + a low-power RISC-V core | 384 KB (+ 16 KB low-power) | **none** | **4 MB** | **2.4 + 5 GHz, Wi-Fi 6** | 5 LE; also Zigbee / Thread | — | yes | — | RGB LED |
+| *RP2350 LCD-1.28 (Ch 9)* | 2× Arm Cortex-M33, 150 MHz | 520 KB | none | 16 MB | — | — | yes | — | — | |
+
+SRAM is the chip's own memory; PSRAM is the extra memory chip beside it, which
+CircuitPython adds to its heap, so on the ESP32-S3 boards most of the game's
+objects and bitmaps live in the 8 MB. Flash holds CircuitPython and the
+CIRCUITPY drive.
+
+## Bluetooth and Wi-Fi in CircuitPython (ESP32-S3)
+
+What CircuitPython's ESP32-S3 port turns on (`ports/espressif/mpconfigport.mk`,
+2026-12-06), and so what Chapter 10 has to work with:
+
+- **Wi-Fi:** `wifi` (join a network, or be an access point), `socketpool`,
+  `ssl` and `mdns`; with the libraries, `adafruit_requests` (HTTP),
+  `adafruit_minimqtt` (MQTT) and `adafruit_httpserver` (serve pages). A
+  `CIRCUITPY_WIFI_SSID` in settings.toml also starts the web workflow: the
+  board's files and REPL in a browser.
+- **ESP-NOW:** `espnow`, short messages straight from board to board over the
+  Wi-Fi radio, with no router or pairing.
+- **Bluetooth LE:** native `_bleio`, with `adafruit_ble` on top: advertising,
+  scanning, and connections (e.g. the UART service to a phone app). The BLE
+  file and serial services let a phone reach the board's files and REPL.
+
+To find out on the boards: how much heap each one costs, how they share the
+one radio (Wi-Fi and BLE at once), and what they draw from a battery.
+
+## CircuitPython builds (2026-12-06)
+
+| board id | releases with a build |
+|---|---|
+| `waveshare_esp32_s3_amoled_175` | none yet: added 2026-11-30, **nightly builds only** (S3 bucket, `bin/waveshare_esp32_s3_amoled_175/`) |
+| `waveshare_esp32_s3_touch_lcd_2_1` | 11.0.0-beta.0 |
+| `waveshare_esp32_s3_touch_lcd_2` | 10.3.2, 11.0.0-beta.0 |
+| `waveshare_esp32_s3_touch_lcd_1_69` | 11.0.0-beta.0 |
+| `waveshare_esp32_s3_touch_lcd_1_47` | 10.3.2, 11.0.0-beta.0 |
+| `waveshare_esp32_c5_lcd_1_47` | 11.0.0-beta.0 |
+| `waveshare_rp2350_touch_lcd_1_28` | 10.3.2, 11.0.0-beta.0 (Ch 9's gift units run beta.0) |
+
+So CircuitPython 11 is the common ground, as in Chapter 9.
+
+## Each board
+
+### ESP32-S3-Touch-AMOLED-1.75 (ordered: -B)
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_s3_amoled_175/) ·
+[Waveshare](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm) ·
+[docs](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)
+
+- ESP32-S3R8: 8 MB octal PSRAM, 16 MB flash.
+- 1.75" round AMOLED, 466×466, CO5300 controller over QSPI. AMOLED: real blacks,
+  and black pixels draw no power.
+- Touch: CST9217 (I2C 0x5A). Not the CST8xx family, so it needs a new driver.
+- AXP2101 power-management chip (I2C 0x34): Li-ion charging, battery on an
+  MX1.25 plug, and the power rails.
+- QMI8658 IMU, PCF85063 RTC, microSD.
+- Audio: ES8311 codec + speaker amp; ES7210 with two microphones (echo
+  cancellation).
+- PWR and BOOT side buttons; 8-pin 2.54 mm header.
+- Waveshare SKUs: 31261 (plain), **31262 (-B, ordered): the shop listing calls
+  it the standard version with a protective case**, 31264 (-G, with a GPS
+  module). A metal-cased sibling, the 1.75C, has its own board id
+  (`waveshare_esp32_s3_amoled_175c`, 32 MB flash).
+
+### ESP32-S3-Touch-LCD-2.1 and 2.1B
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_2_1/) ·
+[Waveshare](https://www.waveshare.com/esp32-s3-touch-lcd-2.1.htm) ·
+[docs](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2.1)
+
+- ESP32-S3R8: 8 MB PSRAM, 16 MB flash.
+- 2.1" round IPS, 480×480, ST7701S over a 16-bit RGB bus (the framebuffer
+  lives in PSRAM), PWM backlight.
+- Touch: CST820, with gestures (I2C).
+- QMI8658 IMU, PCF85063 RTC, microSD, buzzer.
+- TCA9554 I/O expander for the display and touch resets, SD select and the
+  buzzer (`board.EXIO_*`).
+- 3.7 V Li-ion header with charging; battery voltage sense.
+- Two USB-C ports: native USB (CircuitPython) and a CH343 USB-UART.
+- **2.1** (SKU 28169) has a flat touch panel; **2.1B** (SKU 30697) a curved 2.5D
+  one. Same electronics, same firmware.
+
+### ESP32-S3-Touch-LCD-2 (ordered: -C)
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_2/) ·
+[Waveshare](https://www.waveshare.com/esp32-s3-touch-lcd-2.htm) ·
+[docs](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2)
+
+- ESP32-S3R8: 8 MB PSRAM, 16 MB flash.
+- 2" IPS, 240×320, ST7789T3 over SPI.
+- Touch: CST816D (I2C).
+- QMI8658 IMU (QMI8658C on the first hardware revision), microSD.
+- 3.7 V MX1.25 Li-ion header; ETA6098 charger. The newer revision adds
+  reverse-battery protection and charge-status detection.
+- Camera connector (OV2640 / OV5640), 22 GPIOs.
+- SKUs: 29667 (plain), **29668 (-C, ordered)**.
+
+### ESP32-S3-Touch-LCD-1.69
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_1_69/) ·
+[Waveshare](https://www.waveshare.com/esp32-s3-touch-lcd-1.69.htm) ·
+[docs](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.69)
+
+- ESP32-S3: 8 MB PSRAM, 16 MB flash. Watch-sized.
+- 1.69" IPS, 240×280, ST7789V2 over SPI, PWM backlight.
+- Touch: CST816T, with gestures (I2C 0x15, the same address as Ch 9's CST816S).
+- QMI8658C IMU (0x6B), PCF85063A RTC (0x51) with its own backup-battery header.
+- ETA6098 charger, MX1.25 battery plug, battery voltage sense.
+- Buzzer; BOOT and RST buttons; a PWR key with a power-hold circuit. The
+  CircuitPython build holds the power on itself, so it runs from the battery;
+  `board.PWR_BUTTON` reads the key.
+
+### ESP32-S3-Touch-LCD-1.47 and 1.47-M
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_s3_touch_lcd_1_47/) ·
+[Waveshare](https://www.waveshare.com/esp32-s3-touch-lcd-1.47.htm) ·
+[docs](https://docs.waveshare.com/ESP32-S3-Touch-LCD-1.47)
+
+- ESP32-S3R8: 8 MB PSRAM, 16 MB flash.
+- 1.47" IPS, 172×320, JD9853 controller.
+- Touch: AXS5106L, on its own I2C bus (`board.TOUCH_I2C`, with `TOUCH_RST`
+  and `TOUCH_IRQ`). Not the CST8xx family, so it needs a new driver.
+- No IMU listed. microSD.
+- **No battery header:** Waveshare's docs and the CircuitPython pin list
+  mention none (circuitpython.org's "Battery Charging" looks like a mistake).
+  USB power only, unless we add a charger board. Check on the board.
+- SKUs: 31202 (plain), 31199 (-M). One of each was ordered.
+
+### ESP32-C5-LCD-1.47 (ordered: -M) — ruled out
+
+[circuitpython.org](https://circuitpython.org/board/waveshare_esp32_c5_lcd_1_47/) ·
+[Waveshare](https://www.waveshare.com/esp32-c5-lcd-1.47.htm) ·
+[docs](https://docs.waveshare.com/ESP32-C5-LCD-1.47)
+
+- ESP32-C5 (ESP32-C5FH4): RISC-V, up to 240 MHz, plus a low-power RISC-V
+  core. **4 MB flash and no PSRAM:** much tighter memory than the S3 boards.
+- Dual-band Wi-Fi 6 (2.4 and 5 GHz), Bluetooth 5 LE, 802.15.4 (Zigbee, Thread).
+- 1.47" TFT, 172×320, ST7789 over SPI. **No touch.**
+- WS2812 RGB LED, microSD, BOOT and RESET buttons. No battery charger listed.
+- SKUs: 34961 (plain), **34960 (-M, ordered): pre-soldered headers.**
+  Breadboard-friendly.
+
+## Batteries
+
+**The plug is the same as Chapter 9's.** The AMOLED-1.75, LCD-2.1 / 2.1B, LCD-2
+and LCD-1.69 each have an **MX1.25 2-pin** battery header for a single 3.7 V
+LiPo cell: Waveshare's name for Molex PicoBlade 1.25 mm (51021 housing), the
+same as the RP2350 board's BAT socket. The **S3 LCD-1.47 has none.**
+
+**The polarity may not be.** 2-pin 1.25 mm battery leads come wired both ways,
+and Chapter 9 found that out: Adafruit 4720 fits the RP2350 board's socket
+with its wires reversed. Reversed polarity can destroy a board. So for each
+board, before the first battery:
+
+1. Read + and − for the header from the board's silkscreen or Waveshare's
+   schematic (docs page, Resources).
+2. Put a meter on the battery's plug and check it matches.
+
+**Where to get batteries:**
+
+| option | plug | notes |
+|---|---|---|
+| **Chapter 9's recipe:** an Adafruit LiPo (e.g. [4237](https://www.adafruit.com/product/4237), 350 mAh; [4236](https://www.adafruit.com/product/4236), 420 mAh) spliced to an Adafruit 3922 PicoBlade cable | made to suit | known parts, US stock, any capacity Adafruit sells. Takes soldering and heat-shrink, and the wiring can be set to each board's polarity. Straight through (red to red) is right for the RP2350 board ([`../../Chapter_9/doc/ASSEMBLY.md`](../../Chapter_9/doc/ASSEMBLY.md) step 2). |
+| **Ready-made PicoBlade LiPos:** The Pi Hut (UK) sells PKCell cells with a Molex 51021 plug: [150 mAh](https://thepihut.com/products/150mah-3-7v-lipo-battery-1-25mm-picoblade-connector), [500 mAh](https://thepihut.com/products/500mah-3-7v-lipo-battery-1-25mm-picoblade-connector), [1200 mAh](https://thepihut.com/products/1200mah-3-7v-lipo-battery-1-25mm-picoblade-connector) | PicoBlade | no soldering; ships from the UK. Their polarity still has to be checked, and their page suggests swapping the pins in the housing if it's wrong. |
+| **Generic "MX1.25 2-pin" LiPos** (Amazon and the like) | MX1.25 | cheap and in many sizes, but polarity and sizes vary from seller to seller: meter every batch. |
+| **Waveshare's own:** some Waveshare products ship with a matching 3.7 V battery (e.g. the AMOLED-1.75C's battery SKU) | MX1.25 | wired for Waveshare's boards; not found sold on its own (2026-12-06). |
+
+**Size and capacity:** the bigger boards have room for a bigger cell than
+Chapter 9's 350 mAh, and Wi-Fi needs one: an ESP32-S3 with its radio on draws
+far more than the RP2350 in light sleep. Pick the capacity once the enclosure
+and the radio's power draw are known.
+
+## What carries over from Chapter 9
+
+- **Touch:** Chapter 9 reads its CST816S through `adafruit_cst8xx`
+  (`Chapter_9/game/touch.py`). The 1.69 (CST816T), the 2 (CST816D) and probably
+  the 2.1 (CST820) are the same family. The AMOLED's CST9217 and the S3 1.47's
+  AXS5106L need new drivers.
+- **Motion:** the AMOLED, 2.1, 2 and 1.69 have the same QMI8658 family as
+  Chapter 9 (`Chapter_8/vendor/qmi8658c.py`), so wake-on-motion and the
+  pick-it-up wake should carry over.
+- **Memory:** every ESP32-S3 board has 8 MB of PSRAM, much more than the
+  RP2350's heap and pystack budgets that shaped Chapter 9
+  (`Chapter_9/doc/ARCHITECTURE.md`). The big screens use it: a 480×480 frame is
+  450 KB at 16 bits.
+- **Screen shapes:** three round screens (1.75", 2.1" ×2), like Chapter 9's
+  1.28", and four rectangles in three sizes (240×320, 240×280, and 172×320
+  on the two 1.47s). Chapter 9's art is 240×240.
+- **Power:** Chapter 9's light sleep and drain log are RP2350-specific work
+  (`cd-342.30`, `cd-342.43`). The ESP32-S3 has its own light- and deep-sleep
+  modes in CircuitPython (`alarm`), still to be measured.
+- **Bluetooth and Wi-Fi:** new, and what Chapter 10 is about. Chapter 9's
+  boards have neither.
+
+## Still to check
+
+When the boards arrive:
+
+- What **-C** (LCD-2) adds: the box contents and labels. Probably the camera
+  bundle. (The AMOLED's -B is the version with a protective case.)
+- Whether the 1.47-M is the same pre-soldered-header option as the C5's -M
+  (Waveshare's C5 docs say so for the C5).
+- Confirm the S3 1.47 has no battery header.
+- Each battery header's polarity, from the silkscreen or the schematic, before
+  any battery goes near it: see [Batteries](#batteries).
+- Each board boots the CircuitPython 11 build for its id, `board.DISPLAY`
+  works, and touch and IMU answer on I2C.
+- Hardware revision (the LCD-2 has had one: QMI8658C → QMI8658).
