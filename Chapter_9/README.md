@@ -6,10 +6,17 @@ a round 240x240 touch screen with a motion sensor, in a 3D-printed backplate
 with a battery and a hanger loop. Ten were made as Christmas 2026 gifts, `ws-01`
 to `ws-10`, each one with its owner's name on a gift tag when it starts up.
 
-<!-- TREE PHOTOS: one or two shots of an ornament hanging on a real tree go here
-     (Chapter_9/pics/, cd-342.64). -->
+<p>
+<img src="pics/tree-ornament-scene.jpg" width="49%"
+     alt="An ornament on a small lit Christmas tree, showing its ornament scene: a Christmas tree in the snow">
+<img src="pics/title-screen-with-hanger.jpg" width="49%"
+     alt="The title screen, CHRISTMAS CRITTERS, with the hanger loop above">
+</p>
 
-![The title screen, CHRISTMAS CRITTERS, with the hanger loop above](pics/title-screen-with-hanger.jpg)
+<!-- More tree photos to come, e.g. a close-up on a tree with the title screen
+     showing (cd-342.64). -->
+
+On the tree, resting in its ornament scene; and the title screen up close.
 
 ## The game
 
