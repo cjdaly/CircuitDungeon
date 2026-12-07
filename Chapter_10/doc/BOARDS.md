@@ -198,22 +198,52 @@ LiPo cell: Waveshare's name for Molex PicoBlade 1.25 mm (51021 housing), the
 same as the RP2350 board's BAT socket. The **S3 LCD-1.47 has none.**
 
 **The polarity may not be.** 2-pin 1.25 mm battery leads come wired both ways,
-and Chapter 9 found that out: Adafruit 4720 fits the RP2350 board's socket
-with its wires reversed. Reversed polarity can destroy a board. So for each
+and Chapter 9 found that out: Adafruit 4720 (a pair of PicoBlade cables) fits
+the RP2350 board's socket with its wires reversed. Reversed polarity can destroy a board. So for each
 board, before the first battery:
 
 1. Read + and − for the header from the board's silkscreen or Waveshare's
    schematic (docs page, Resources).
 2. Put a meter on the battery's plug and check it matches.
 
-**Where to get batteries:**
+**Where to get batteries** (checked 2026-12-07). The aim is batteries from a
+reputable source that plug in **without soldering**, so nobody has to splice
+leads as in Chapter 9. Adafruit, the first place to look for safe cells, sells
+none with a PicoBlade plug: all of its LiPos end in a 2-pin JST-PH (2.0 mm)
+plug. So the plan is **an unmodified Adafruit LiPo plus a short adapter cable**,
+JST-PH socket to PicoBlade plug.
 
-| option | plug | notes |
+| option | what | notes |
 |---|---|---|
-| **Chapter 9's recipe:** an Adafruit LiPo (e.g. [4237](https://www.adafruit.com/product/4237), 350 mAh; [4236](https://www.adafruit.com/product/4236), 420 mAh) spliced to an Adafruit 3922 PicoBlade cable | made to suit | known parts, US stock, any capacity Adafruit sells. Takes soldering and heat-shrink, and the wiring can be set to each board's polarity. Straight through (red to red) is right for the RP2350 board ([`../../Chapter_9/doc/ASSEMBLY.md`](../../Chapter_9/doc/ASSEMBLY.md) step 2). |
-| **Ready-made PicoBlade LiPos:** The Pi Hut (UK) sells PKCell cells with a Molex 51021 plug: [150 mAh](https://thepihut.com/products/150mah-3-7v-lipo-battery-1-25mm-picoblade-connector), [500 mAh](https://thepihut.com/products/500mah-3-7v-lipo-battery-1-25mm-picoblade-connector), [1200 mAh](https://thepihut.com/products/1200mah-3-7v-lipo-battery-1-25mm-picoblade-connector) | PicoBlade | no soldering; ships from the UK. Their polarity still has to be checked, and their page suggests swapping the pins in the housing if it's wrong. |
-| **Generic "MX1.25 2-pin" LiPos** (Amazon and the like) | MX1.25 | cheap and in many sizes, but polarity and sizes vary from seller to seller: meter every batch. |
-| **Waveshare's own:** some Waveshare products ship with a matching 3.7 V battery (e.g. the AMOLED-1.75C's battery SKU) | MX1.25 | wired for Waveshare's boards; not found sold on its own (2026-12-06). |
+| **Adafruit LiPo + Tinkersphere adapter** (first choice) | [Tinkersphere "JST PH to JST MX Cable Adapter"](https://tinkersphere.com/cables-wires/3544-jst-ph-to-jst-mx-cable-adapter.html): 2-pin JST-PH socket for the battery, 2-pin "JST MX" plug for the board. $4.95, New York shop | No soldering, and the battery stays as Adafruit ships it, so any capacity Adafruit sells works and batteries swap between boards. The listing gives **no pitch, wire colours or polarity**: buy one or two first, check the plug seats in a board's 1.25 mm socket, and meter it against the board. |
+| **Adafruit LiPo + Tinytronics adapter** (fallback) | Tinytronics (Netherlands) 5 cm JST-PH to PicoBlade adapter, in two polarities: [Type A](https://www.tinytronics.nl/en/cables-and-connectors/cables-and-adapters/molex-compatible/li-po-adapter-cable-type-a-jst-ph-male-to-molex-picoblade-female-compatible-5cm) and [Type B](https://www.tinytronics.nl/en/cables-and-connectors/cables-and-adapters/molex-compatible/li-po-adapter-cable-type-b-jst-ph-male-to-molex-picoblade-female-compatible-5cm). About €0.80, rated 1 A | The same idea. The pages don't say which type is wired which way, so meter both. Shipping to the US not confirmed. |
+| **Chapter 9's recipe** | an Adafruit LiPo (e.g. [4237](https://www.adafruit.com/product/4237), 350 mAh; [4236](https://www.adafruit.com/product/4236), 420 mAh) spliced to an Adafruit [3922](https://www.adafruit.com/product/3922) PicoBlade cable | Known to work, but takes soldering and heat-shrink. Straight through (red to red) is right for the RP2350 board ([`../../Chapter_9/doc/ASSEMBLY.md`](../../Chapter_9/doc/ASSEMBLY.md) step 2). |
+| **EEMB cells with a 1.25 mm plug** | e.g. [EEMB 402535, 320 mAh](https://www.amazon.com/EEMB-402535-Rechargeable-Connector-Certified/dp/B08HD1N273), on Amazon | A real battery maker with UL certification (file MH20555), so better than unbranded cells. Polarity varies between listings: meter every batch. |
+| **Generic "MX1.25 2-pin" LiPos** (Amazon and the like) | | Cheap and in many sizes, but unknown makers, and polarity and sizes vary from seller to seller. Not recommended. |
+
+**Ruled out:**
+
+- **The Pi Hut's PicoBlade LiPos** (PKCell, e.g. [500 mAh](https://thepihut.com/products/500mah-3-7v-lipo-battery-1-25mm-picoblade-connector)):
+  The Pi Hut can't ship lithium batteries outside the UK. Loose cells go only to
+  England and Wales.
+- **Waveshare's own batteries:** only bundled with some boards (e.g. the
+  AMOLED-1.75C), not sold on their own.
+- **Adafruit 4720** is a pair of PicoBlade cables (a plug and a socket), not an
+  adapter.
+- **ReadyMadeRC's 1.25 mm PicoBlade-to-"JST" adapters:** the "JST" end isn't
+  named, and in radio-control shops that usually means a larger plug than
+  JST-PH.
+- **SparkFun, Pololu, DFRobot, Seeed, Adafruit and DigiKey:** no ready-made
+  JST-PH to PicoBlade adapter found, only cables with the same plug on both
+  ends and loose parts for crimping one.
+
+**If a plug's polarity is wrong**, it can be fixed without soldering: lift the
+latch on the PicoBlade housing with a needle, slide the two pins out and swap
+them. Meter it again afterwards.
+
+**Or no batteries at all.** For a game at a table, a board can run from a USB-C
+cable to a powered hub, or from a small USB power bank inside its case. The
+LCD-1.47, with no battery header, needs one of these anyway.
 
 **Size and capacity:** the bigger boards have room for a bigger cell than
 Chapter 9's 350 mAh, and Wi-Fi needs one: an ESP32-S3 with its radio on draws
