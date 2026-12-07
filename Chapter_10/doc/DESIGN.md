@@ -2,7 +2,8 @@
 
 A working sketch for a multi-player game on the Chapter 10 hardware, started
 2026-12-07. Nothing here is built or measured yet. For the hardware itself see
-[BOARDS.md](BOARDS.md). This work is tracked in beads as `cd-qmo.2` (label `ch10`).
+[BOARDS.md](BOARDS.md). This work is tracked in beads as `cd-qmo.2` (label `ch10`); the cases
+and tilt input as `cd-qmo.3`, `cd-qmo.4` and `cd-qmo.5`.
 
 ## The idea
 
@@ -16,6 +17,8 @@ A working sketch for a multi-player game on the Chapter 10 hardware, started
   onto the map**: the part of the world around its player.
 - **Each player has a color.** It is shown around the edge of their board's screen
   and on the Pi's map, at the spot their window covers. See [Player colors](#player-colors).
+- **Two ways to move:** the touch screen, or **tipping the board's case** toward
+  the direction to go. See [Cases and tilt input](#cases-and-tilt-input).
 
 ## Send game state, not pixels
 
@@ -168,6 +171,68 @@ the map that board is showing.
   outline on the Pi can also carry the **player number** in a corner, and the
   shape (circle or rectangle) helps too.
 
+## Cases and tilt input
+
+The cases are OpenSCAD models rendered to STL on `arc-1`, as in Chapter 9
+([`../../Chapter_9/cad`](../../Chapter_9/cad)), in a new `Chapter_10/cad/`
+folder. Board dimensions come from Waveshare's drawings first, then calipers
+once the boards arrive.
+
+### The boards: rocker cases (`cd-qmo.4`)
+
+A board lies **face up on the table**, and the player **presses an edge down to
+move that way**: press the right edge, move right. A case resting flat on the
+table can't tip, because the table holds it up. So each case is built like a
+**wobble board**:
+
+- **A base smaller than the top, with a lip overhanging all round.** The lip is
+  where the player presses.
+- **A flat centre with a bevelled or domed rim.** The flat centre keeps it level
+  when nobody touches it. The rim lets it rock, and where the bevel starts sets
+  how far it tips before it stops: roughly 10–15°, to tune.
+- **It settles back level by itself** if its weight is low, for example the
+  battery at the bottom of the case.
+- **One shared rocker design and a shell for each board.** The round boards
+  (AMOLED-1.75, LCD-2.1 / 2.1B) can tip in any direction, like a joystick. The
+  rectangular ones (LCD-2, LCD-1.69) use 4 or 8 directions.
+- **Each shell needs** openings for USB-C, the PWR / BOOT buttons and microSD,
+  room for the battery ([BOARDS.md](BOARDS.md), `cd-qmo.1`), and the speaker
+  and mics on the AMOLED.
+- **A test print of the rocker part alone comes first**, to tune how easily it
+  tips, the rim angle and the stop, before the full cases.
+
+**The LCD-1.47 has no motion sensor**, so a rocker case does nothing for it. It
+uses touch only, unless it gets a sensor added.
+
+### Reading the tilt (`cd-qmo.5`)
+
+Lying face up, the QMI8658's accelerometer reads gravity straight down, and
+tipping the case shifts gravity toward one side. Chapter 8 and 9 already have
+the driver (`Chapter_8/vendor/qmi8658c.py`) and the tilt maths
+(`Chapter_9/game/imu.py`). New for this game:
+
+- **Level calibration at game start**, because tables aren't level.
+- **Separate trigger and release angles**, for example trigger at about 8° and
+  release at about 4°, so a board near the threshold doesn't flicker between
+  moving and stopped.
+- **Repeat while held**, so holding a tip keeps the player walking.
+- **A mapping for each board from sensor axes to screen directions**, since
+  each board mounts the sensor differently.
+- **Ignore tilt while the screen is touched.** Pressing the screen off-centre
+  rocks the case too.
+
+This can start on the bench by tilting a board by hand. The final angles need
+the real cases.
+
+### The Pi: a table case (`cd-qmo.3`)
+
+The 10" display lies **face up** as the shared map, with the Pi mounted on its
+back. The case is basically **feet or a frame tall enough to clear the Pi and
+its cooler**, with air under the Pi and side access to its USB-C power and
+ports. The display is 248.9 × 165.1 × 12.7 mm. With walls, that is at or over
+the edge of a 256 mm print bed, so the case is likely a frame printed in parts,
+or corner feet, rather than one tray.
+
 ## Transport
 
 The [BOARDS.md](BOARDS.md#bluetooth-and-wi-fi-in-circuitpython-esp32-s3)
@@ -192,6 +257,9 @@ section lists what CircuitPython offers. For this game:
 - The id size: 2 bytes, 4 bytes split into fields, or a palette per chunk.
 - Where each board's tile images come from.
 - Player colors by player number or by board, and the 5 default colors.
+- The printer's bed size, which decides how the Pi's case is split.
+- The tip angle, the rim shape and the trigger and release angles, from the
+  rocker test print.
 - Time per update for each transport, Pi to five boards (a test bead to file).
 - The Pi side: pygame at 1200×1920, portrait or landscape, and how the whole map
   scales to fit when it's bigger than the screen.
