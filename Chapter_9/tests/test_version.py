@@ -35,6 +35,18 @@ class TestVersion(unittest.TestCase):
         self.assertLessEqual(6 * len(version.label(board(11))), 207 - 120)
         self.assertTrue(re.match(r"^v[\d.]+, cp\d+$", version.label(board(10))))
 
+    def test_boot_line_tells_beta_from_stable(self):
+        # What the two boards' os.uname() said (ws-1, 2026-12-09): .release was
+        # '11.0.0' for both, so the build comes from .version.
+        def uname(release, version):
+            return types.SimpleNamespace(release=release, version=version)
+
+        self.assertEqual(version.release(uname("11.0.0", "11.0.0-beta.0 on 2026-11-24")),
+                         "11.0.0-beta.0")
+        self.assertEqual(version.release(uname("11.0.0", "11.0.0 on 2026-12-08")), "11.0.0")
+        self.assertEqual(version.release(uname("10.3.1", "10.3.1 on 2026-10-30")), "10.3.1")
+        self.assertEqual(version.release(uname("10.3.1", "")), "10.3.1")
+
 
 if __name__ == "__main__":
     unittest.main()

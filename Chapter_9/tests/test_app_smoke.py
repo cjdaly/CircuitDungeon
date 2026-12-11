@@ -672,7 +672,7 @@ class TestAppSmoke(unittest.TestCase):
 
 
 def _title_mark():
-    """The title's version line ('v1.1' off the board): always showing, unlike
+    """The title's version line ('v1.2' off the board): always showing, unlike
     TAP TO START, and the sign's words are bitmaps, not labels."""
     import version
 

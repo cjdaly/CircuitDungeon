@@ -8,7 +8,7 @@ which CircuitPython runs it (cp10, cp11): the two behave differently enough
 """
 import sys
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 
 def firmware(impl=sys.implementation):
@@ -24,11 +24,20 @@ def label(impl=sys.implementation):
     return "v{}, {}".format(VERSION, fw) if fw else "v" + VERSION
 
 
-def release():
-    """The full firmware release ('10.3.1'), for the boot line; '' off the board."""
-    try:
-        import os
+def release(uname=None):
+    """The full firmware build ('10.3.1', '11.0.0-beta.0'), for the boot line;
+    '' off the board.
 
-        return os.uname().release
+    From uname().version ('11.0.0-beta.0 on 2026-11-24'), not .release: on
+    11.0.0-beta.0 .release already said '11.0.0', so a beta board and a stable
+    one printed the same boot line (cd-342.41).
+    """
+    try:
+        if uname is None:
+            import os
+
+            uname = os.uname()
+        build = uname.version.split(" on ")[0].strip()
+        return build or uname.release
     except (AttributeError, ImportError):
         return ""
