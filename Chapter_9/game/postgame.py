@@ -28,6 +28,9 @@ TREATS = (
     ("candy cane", 6),
     ("snowman cookie", 3),
     ("gingerbread man", 2),
+    ("peppermint", 4),  # v1.2: three more, a second scoreboard column
+    ("mug of cocoa", 2),
+    ("jingle bell", 1),  # the rare one
 )
 
 # What each critter looks for, as "<name> looks for <thing>!" -- one caption,

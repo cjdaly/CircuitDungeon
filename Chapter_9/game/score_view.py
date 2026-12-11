@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 """The post-game's scoreboard -- cd-342.59.
 
-A yellow comic panel in the middle, a row for each treat: its picture and how
-many you have beside it: up after you open a present (the treat you just got in red), or
+A yellow comic panel in the middle, a row for each treat (ROWS to a column,
+then a second column -- v1.2's six treats are three rows of two): its picture
+and how many you have beside it: up after you open a present (the treat you just got in red), or
 when you tap the tree. A beat like any other (beats.Beat.score): it goes when
 you tap or after a few seconds.
 
@@ -39,6 +40,8 @@ MAX_DIGITS = 3  # 999 of anything is plenty
 _ICON_PX = 32
 _ICON_GAP = 6  # between a picture and its number
 _ROW_GAP = 4
+_COL_GAP = 10  # between one column's numbers and the next column's pictures
+ROWS = 3  # treats to a column: three rows fit between the room name and the rim
 _PAD_X, _PAD_Y = 10, 6
 _BORDER = 2
 _MIDDLE = (120, 128)  # three rows: the top clear of the room name (nav_view, y 50)
@@ -75,13 +78,24 @@ def digits_of(count):
     return [int(ch) for ch in text] + [_BLANK] * (MAX_DIGITS - len(text))
 
 
+def _width(digits):
+    """A column's width: picture, gap, and `digits` digits."""
+    return _ICON_PX + _ICON_GAP + digits * _DIGIT_W * _DIGIT_SCALE - _DIGIT_SCALE
+
+
+def column_widths(counts):
+    """Each column's width (ROWS counts to a column): as wide as its longest count."""
+    return [_width(max(MAX_DIGITS - digits_of(c).count(_BLANK) for c in counts[i:i + ROWS]))
+            for i in range(0, len(counts), ROWS)]
+
+
 def panel_rect(counts):
-    """(x0, y0, x1, y1) of the whole panel, border and all, for `counts`: as
-    wide as the longest count, a row each."""
-    digits = max(MAX_DIGITS - digits_of(c).count(_BLANK) for c in counts)
-    width = (_ICON_PX + _ICON_GAP + digits * _DIGIT_W * _DIGIT_SCALE - _DIGIT_SCALE
-             + 2 * (_PAD_X + _BORDER))
-    height = len(counts) * (_ICON_PX + _ROW_GAP) - _ROW_GAP + 2 * (_PAD_Y + _BORDER)
+    """(x0, y0, x1, y1) of the whole panel, border and all, for `counts`: ROWS
+    rows at most, as many columns as that takes."""
+    widths = column_widths(counts)
+    width = sum(widths) + _COL_GAP * (len(widths) - 1) + 2 * (_PAD_X + _BORDER)
+    rows = min(len(counts), ROWS)
+    height = rows * (_ICON_PX + _ROW_GAP) - _ROW_GAP + 2 * (_PAD_Y + _BORDER)
     x0 = _MIDDLE[0] - width // 2
     y0 = _MIDDLE[1] - height // 2
     return x0, y0, x0 + width, y0 + height
@@ -129,9 +143,12 @@ class Scoreboard:
         self._border.width, self._border.height = x1 - x0, y1 - y0
         self._fill.x, self._fill.y = x0 + _BORDER, y0 + _BORDER
         self._fill.width, self._fill.height = x1 - x0 - 2 * _BORDER, y1 - y0 - 2 * _BORDER
-        x = x0 + _BORDER + _PAD_X
-        top = y0 + _BORDER + _PAD_Y
+        left = x0 + _BORDER + _PAD_X
+        widths = column_widths(counts)
         for i, (icon, count, new) in enumerate(score):
+            column, row = divmod(i, ROWS)
+            x = left + sum(widths[:column]) + _COL_GAP * column
+            top = y0 + _BORDER + _PAD_Y + row * (_ICON_PX + _ROW_GAP)
             grid = self._icons[i]
             grid[0] = icon[2]
             grid.x, grid.y = x, top
@@ -144,7 +161,6 @@ class Scoreboard:
             digits.pixel_shader = self._red if new else self._ink
             for j, tile in enumerate(digits_of(count)):
                 digits[j] = tile
-            top += _ICON_PX + _ROW_GAP
         for extra in self._icons[len(score):] + self._numbers[len(score):]:
             extra.hidden = True
         self.group.hidden = False

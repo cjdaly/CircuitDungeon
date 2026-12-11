@@ -106,7 +106,15 @@ class TestWords(unittest.TestCase):
     def test_the_scoreboard_has_every_treat(self):
         self.assertEqual(postgame.score({"snowman cookie": 1, "candy cane": 3}, "candy cane"),
                          (("candy cane", 3, True), ("snowman cookie", 1, False),
-                          ("gingerbread man", 0, False)))
+                          ("gingerbread man", 0, False), ("peppermint", 0, False),
+                          ("mug of cocoa", 0, False), ("jingle bell", 0, False)))
+
+    def test_every_treat_has_a_picture_and_fits_the_scoreboard(self):
+        # v1.2: six treats, two columns of score_view.ROWS.
+        for name, weight in postgame.TREATS:
+            self.assertIn(name, scene_art.NAMES)
+            self.assertGreater(weight, 0)
+        self.assertLessEqual(len(postgame.TREATS), 6)  # 2 columns x score_view.ROWS (3)
         self.assertFalse(any(new for _n, _c, new in postgame.score({"candy cane": 1})))
 
     def test_every_line_fits_one_caption(self):

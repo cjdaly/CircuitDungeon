@@ -75,6 +75,9 @@ NAMES = (
     'candy cane',
     'snowman cookie',
     'gingerbread man',
+    'peppermint',
+    'mug of cocoa',
+    'jingle bell',
 )
 
 # Where each episode's critter hides (episodes.Episode.hide_room -> art).

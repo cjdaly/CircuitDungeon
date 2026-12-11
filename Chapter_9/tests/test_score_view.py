@@ -71,6 +71,36 @@ class TestScoreboard(unittest.TestCase):
         self.assertIs(numbers[1][0].pixel_shader, self.board._red)
         self.assertIs(numbers[0][0].pixel_shader, self.board._ink)
 
+    def test_six_treats_are_two_columns_of_three(self):
+        # v1.2: six treats; the first three keep the left column.
+        import displayio
+
+        sheet = displayio.Bitmap(192, 32, 2)
+        self.icons = [(sheet, displayio.Palette(2), tile, 32) for tile in range(6)]
+        self.board.show(self.score(3, 12, 0, 5, 1, 0, new=4))
+        icons, numbers = self.board._icons, self.board._numbers
+        self.assertEqual([grid[0] for grid in icons], list(range(6)))
+        left, right = icons[:3], icons[3:]
+        self.assertEqual({i.x for i in left}, {left[0].x})
+        self.assertEqual({i.x for i in right}, {right[0].x})
+        self.assertGreater(right[0].x, numbers[1].x + 2 * 6 * self.sv._DIGIT_SCALE)
+        self.assertEqual([i.y for i in left], [i.y for i in right])
+        self.assertIs(numbers[4][0].pixel_shader, self.board._red)
+
+    def test_six_treats_fit_the_round_panel(self):
+        # Up to 99 of each, which is plenty: 3-digit counts in both columns
+        # would clip the corners.
+        import displayio
+
+        sheet = displayio.Bitmap(192, 32, 2)
+        self.icons = [(sheet, displayio.Palette(2), tile, 32) for tile in range(6)]
+        for counts in ((0,) * 6, (99,) * 6, (150, 99, 99, 9, 9, 9)):
+            with self.subTest(counts=counts):
+                x0, y0, x1, y1 = self.board.show(self.score(*counts))
+                for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+                    self.assertLessEqual(math.hypot(x - 120, y - 120), 120)
+                self.assertGreater(y0, 50)  # clear of the room name (nav_view, y 50)
+
 
 class TestOnTheStage(unittest.TestCase):
     def test_a_score_beat_lasts_a_few_seconds(self):
