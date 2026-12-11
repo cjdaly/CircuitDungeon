@@ -161,7 +161,10 @@ def scenes():
     yield "e2_rattle", s.next_beat().at(0.25)
     yield "e3_closeup", s.next_beat().at(0.25)
     yield "e4_pop", s.next_beat().at(0.3)
-    yield "e5_peek", s.next_beat().at(0.8)
+    yield "e5_peek", s.next_beat().at(0.3)  # small, coming up inside the box
+    yield "e5b_peek_out", s.at(0.15)  # ...its feet clear of the rim
+    yield "e5c_peek_big", s.at(0.15)  # big, in front, hopping onto the box
+    yield "e5d_peek_on_box", s.at(0.4)
     yield "e6_name", s.next_beat().at(0.4)
     s.next_beat()
     for i, t in enumerate((0.3, 0.6, 0.6, 0.4, 0.4, 0.35, 0.4, 0.3, 0.2)):  # cd-342.49's Z

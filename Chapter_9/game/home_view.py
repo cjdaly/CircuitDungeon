@@ -39,7 +39,7 @@ import critter_candidates
 import scene_art
 import story
 from escape import (BOLT, CALM, CLOSE_SHOTS, CLOSEUP, DASH, GONE, NAME, PAUSE, PEEK, POP,
-                    RATTLE, RUN_S, bolt_at, home_at)
+                    RATTLE, RUN_S, bolt_at, home_at, peek_at)
 from walk import Steady
 
 _BACKDROP = 0x101018  # nav_view's background, so a cut reads as the same panel
@@ -60,9 +60,7 @@ _CLOSE = 2
 _PULSE_HOP_PX = 4  # the shut box jumps a little, on the beat
 _BOX_X, _BOX_Y = 88, 100
 _PULSE_STEP_S = 0.2
-_RIM_Y = _BOX_Y + 12 * _CLOSE  # the open box's rim ("present open" row 12 of 32)
-_PEEK_PX = 40
-_PEEK_RISE_S = 0.5
+# The peek's placement: escape.peek_at (small behind the box, then big in front).
 _LID_FLY_S = 0.5
 _LID_RISE_PX = 200
 _LID_DRIFT_PX = 30
@@ -141,6 +139,12 @@ def _show(node, shown):
         node.hidden = not shown
 
 
+def _scale(group, scale):
+    """Set a group's scale, only on a change (it redraws the lot)."""
+    if group.scale != scale:
+        group.scale = scale
+
+
 def _hide_undrawn(grids):
     for grid in grids:
         if not grid.drawn:
@@ -181,7 +185,7 @@ class HomeView:
         self.group.append(self._close)
         self._close.append(vectorio.Rectangle(
             pixel_shader=_solid(_BACKDROP), width=240, height=240, x=0, y=0))
-        self._close_critter = _Grid(self._close, critters, critter_palette, tile, 2)
+        self._close_critter = _Grid(self._close, critters, critter_palette, tile, 1)  # peeking
         self._close_box = _Grid(self._close, art_sheet, art_palette, scene_art.TILE, _CLOSE)
         self._lid = _Grid(self._close, art_sheet, art_palette, scene_art.TILE, _CLOSE)
         self._big = _Grid(self._close, critters, critter_palette, tile, _NAME_SCALE)
@@ -398,9 +402,15 @@ class HomeView:
                 lid.place(_BOX_X + int(_LID_DRIFT_PX * fly), _BOX_Y - int(_LID_RISE_PX * fly),
                           self._tile_of["lid"])
             else:
-                rise = min(t / _PEEK_RISE_S, 1.0)
-                # Built before the box, so it's behind the box's front.
-                critter.place(_BOX_X, _RIM_Y - int(_PEEK_PX * rise),
-                              frame + int(t / _FRAME_S) % 2)
+                # Small and behind the box (built before it), then its big
+                # self in front (`big`, at 2x here), hopping onto the box.
+                x, y, small = peek_at(t)
+                step = frame + int(t / _FRAME_S) % 2
+                if small:
+                    critter.place(x, y, step)
+                else:
+                    _scale(big.group, _CLOSE)
+                    big.place(x, y, step)
         elif shot == NAME:
+            _scale(big.group, _NAME_SCALE)
             big.place(_NAME_X, _NAME_Y, frame + int(t / _FRAME_S) % 2)

@@ -116,6 +116,37 @@ def home_at(start, direction, t):
     return x, y, -ux, -uy, leg
 
 
+# The peek (Chris's playtest 2026-12-11: rising behind the box at 2x, the
+# critter was wider than the box, its sides showing either side). Like a
+# critter you find (reveal.py): it comes up out of the box small, and once its
+# feet clear the rim it pops to its big self, in front, and hops onto the box.
+# Screen px, top-left; the close-up's box is home_view's: 2x at (88, 100), its
+# rim (the open box's top, art row 12) at y 124, its art x 92-148.
+PEEK_SMALL, PEEK_BIG = 32, 64  # the critter at 1x, then 2x
+_PEEK_RIM = 124
+_PEEK_MIDDLE = 120  # the box's middle, x
+_PEEK_CLEAR = 6  # px its feet clear the rim by, small, at the top
+_PEEK_UP_S = 0.5
+_PEEK_HOP_S, _PEEK_HOP_PX = 0.3, 12
+_PEEK_SINK = 4  # big, standing on the box: its feet this far down over the rim
+
+
+def peek_at(t):
+    """Where the critter is `t` s into the peek: (x, y, small). Small, it's
+    behind the box; big, in front of it."""
+    top = _PEEK_RIM - _PEEK_CLEAR - PEEK_SMALL  # small, feet clear of the rim
+    if t < _PEEK_UP_S:
+        u = t / _PEEK_UP_S
+        u = 1 - (1 - u) * (1 - u)  # slowing to the top
+        return _PEEK_MIDDLE - PEEK_SMALL // 2, int(_PEEK_RIM + (top - _PEEK_RIM) * u), True
+    # Big, centred on where the small one topped out, hopping down onto the box.
+    u = min((t - _PEEK_UP_S) / _PEEK_HOP_S, 1.0)
+    y0 = top + PEEK_SMALL // 2 - PEEK_BIG // 2
+    y1 = _PEEK_RIM + _PEEK_SINK - PEEK_BIG
+    y = y0 + (y1 - y0) * u - _PEEK_HOP_PX * math.sin(math.pi * u)
+    return _PEEK_MIDDLE - PEEK_BIG // 2, int(y), False
+
+
 def cutscene():
     """The beats from a box starting to rattle to its critter bolting."""
     return [

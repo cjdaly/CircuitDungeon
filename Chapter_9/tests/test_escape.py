@@ -143,5 +143,40 @@ class TestBolt(unittest.TestCase):
         bolt = [b for b in escape.cutscene() if b.shot == escape.BOLT][0]
         self.assertEqual(bolt.duration, escape.BOLT_S)
 
+class TestPeek(unittest.TestCase):
+    """Chris's playtest 2026-12-11: the critter peeking out of its box at 2x
+    was wider than the box. Now small inside it, then big once out."""
+
+    _BOX_ART = (92, 148)  # the open box's art at 2x, x (home_view: box at 88, art cols 2-29)
+    _RIM = 124
+
+    def test_small_it_fits_inside_the_box(self):
+        for k in range(50):
+            x, y, small = escape.peek_at(k * 0.01)
+            if small:
+                self.assertGreaterEqual(x, self._BOX_ART[0])
+                self.assertLessEqual(x + escape.PEEK_SMALL, self._BOX_ART[1])
+
+    def test_it_comes_up_from_inside_and_clears_the_rim_small(self):
+        _x, y, small = escape.peek_at(0.0)
+        self.assertTrue(small)
+        self.assertGreaterEqual(y, self._RIM)  # all of it in the box
+        last_small = max(k * 0.01 for k in range(100) if escape.peek_at(k * 0.01)[2])
+        _x, y, _small = escape.peek_at(last_small)
+        self.assertLessEqual(y + escape.PEEK_SMALL, self._RIM)  # feet out over the rim
+
+    def test_then_big_centred_where_it_was_and_onto_the_box(self):
+        ts = [k * 0.01 for k in range(130)]
+        last_small = max(t for t in ts if escape.peek_at(t)[2])
+        sx, sy, _ = escape.peek_at(last_small)
+        bx, by, small = escape.peek_at(last_small + 0.01)
+        self.assertFalse(small)
+        self.assertEqual(bx + escape.PEEK_BIG // 2, sx + escape.PEEK_SMALL // 2)
+        self.assertAlmostEqual(by + escape.PEEK_BIG // 2, sy + escape.PEEK_SMALL // 2, delta=2)
+        _x, y, small = escape.peek_at(1.3)  # the shot's end: standing on the box
+        self.assertFalse(small)
+        self.assertEqual(y + escape.PEEK_BIG, self._RIM + 4)
+
+
 if __name__ == "__main__":
     unittest.main()
