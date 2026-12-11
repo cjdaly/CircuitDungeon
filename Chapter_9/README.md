@@ -48,7 +48,8 @@ loop of wire. Then one command puts the game on it. Step by step, with photos:
 
 ## How it's built
 
-- **CircuitPython 11.0.0-beta.0** on the board, chosen for battery life: its
+- **CircuitPython 11.0.0** on the board (the first two gifts went out on
+  11.0.0-beta.0), chosen for battery life: its
   light sleep, run at 18 MHz, about halves the current of CircuitPython 10's
   idle, so an ornament lasts about 65 hours on its 350 mAh battery instead of
   about 32 (`cd-342.30`, `cd-342.43`). It wakes on motion from the board's

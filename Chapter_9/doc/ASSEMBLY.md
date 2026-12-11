@@ -126,8 +126,8 @@ whoever gets the ornament pick its color.
 One command flashes CircuitPython, installs the libraries and settings, copies
 the game, and checks the board (`cd-342.32`). The firmware and libraries every
 ornament gets are in [`../tools/golden.json`](../tools/golden.json):
-CircuitPython 11.0.0-beta.0 with light sleep on, chosen for battery life
-(`cd-342.43`).
+CircuitPython 11.0.0 with light sleep on, chosen for battery life
+(`cd-342.43`; 11.0.0 replaced 11.0.0-beta.0 on 2026-12-10, `cd-342.30`).
 
 1. Plug in the board. Other CircuitPython boards can stay plugged in (the script
    tells them apart by which drive and port are new), but one at a time is simplest.

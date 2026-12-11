@@ -286,7 +286,8 @@ def main():
     boot_out = open(os.path.join(volume, "boot_out.txt")).read()
     banner = boot_out.splitlines()[0].strip()
     print(volume, "->", banner)
-    if fw["version"] not in banner:
+    # "CircuitPython 11.0.0 on ...": the " on" keeps 11.0.0 from matching 11.0.0-beta.0.
+    if "CircuitPython {} on ".format(fw["version"]) not in banner:
         sys.exit("wrong firmware on the board: " + banner)
     uid = next(ln.split(":", 1)[1].strip() for ln in boot_out.splitlines()
                if ln.startswith("UID:"))
