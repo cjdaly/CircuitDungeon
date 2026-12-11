@@ -119,5 +119,43 @@ class TestHup(unittest.TestCase):
             self.assertTrue(all(math.hypot(px - 120, py - 120) <= 120 for px, py in points))
 
 
+class TestDownOffTheTower(unittest.TestCase):
+    """Chris's playtest 2026-12-10: the batteries go in your hand and the tower
+    comes down a critter at a time, rather than flashing onto the floor."""
+
+    def test_the_wander_starts_right_on_the_spot(self):
+        for i in range(finale.MAX_TOWER):
+            for way in (1, -1):
+                x, y, _right = finale.parade_at(i, 0.0, way)
+                with self.subTest(i=i, way=way):
+                    self.assertEqual((x, y), finale.parade_place(i))
+
+    def test_the_wander_goes_on_the_way_it_was_going(self):
+        for i in range(finale.MAX_TOWER):
+            spot = finale.parade_place(i)[0]
+            right = finale.parade_at(i, 0.1, 1)
+            left = finale.parade_at(i, 0.1, -1)
+            with self.subTest(i=i):
+                self.assertGreater(right[0], spot)
+                self.assertTrue(right[2])
+                self.assertLess(left[0], spot)
+                self.assertFalse(left[2])
+
+    def test_the_top_one_comes_down_first(self):
+        n = finale.MAX_TOWER
+        landed = [finale.unstack_landed(i, n) for i in range(n)]
+        self.assertEqual(landed, sorted(landed, reverse=True))
+        self.assertAlmostEqual(landed[-1], finale.HOP_S)  # the top one: straight off
+
+    def test_the_unstack_lasts_till_the_bottom_one_is_down(self):
+        for n in (1, 3, finale.MAX_TOWER):
+            stow, down = finale.unstack(n)
+            with self.subTest(n=n):
+                self.assertEqual(stow.shot, finale.STOW)
+                self.assertGreaterEqual(stow.duration, finale.STOW_S)
+                self.assertEqual(down.shot, finale.UNSTACK)
+                self.assertGreater(down.duration, finale.unstack_landed(0, n))
+
+
 if __name__ == "__main__":
     unittest.main()

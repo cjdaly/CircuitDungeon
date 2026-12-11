@@ -288,7 +288,7 @@ class TestFinale(unittest.TestCase):
     def test_the_batteries_wait_on_the_shelf_until_the_parade_arrives(self):
         messages = self.walk_to("Odd Corner")
         self.assertEqual(self.game.event, hunt.TOWER)
-        self.assertEqual(self.game.cutscenes, ((1, finale.TOWER_SCENE),))
+        self.assertEqual(self.game.cutscenes, ((1, finale.TOWER_SCENE), (2, finale.UNSTACK_SCENE)))
         self.assertEqual(messages[1], "Got them!")
         scene = self.game.scene()
         self.assertEqual(scene.held, "batteries")

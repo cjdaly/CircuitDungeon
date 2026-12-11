@@ -20,6 +20,7 @@ Pure, so it runs under desktop Python (see tests/test_finale.py).
 import math
 
 from beats import Beat
+from walk import TOSS_S
 
 ALL_HOME = "all_home"  # everyone on their boxes, the calm before it
 BURST = "burst"  # every box pops, every critter springs out
@@ -27,6 +28,8 @@ CHAOS = "chaos"  # bouncing round the panel, glitching
 TOWER = "tower"  # tower<n>: n critters stacked under the shelf, the newest landing
 GRAB = "grab"  # the top one takes the batteries off the shelf
 TOP = "top"  # ...and holds them up
+STOW = "stow"  # the batteries fly down into your hand, bottom left (scene_view's toss)
+UNSTACK = "unstack"  # the tower comes down, top first, each hopping to its spot
 HOP = "hop"  # home: each critter hops onto its box
 LIFTOFF = "liftoff"  # the reindeer's flight round the tree
 
@@ -44,7 +47,7 @@ def tower_shot(n):
     return "{}{}".format(TOWER, n)
 
 
-SHOTS = (ALL_HOME, BURST, CHAOS, GRAB, TOP, HOP, LIFTOFF) + tuple(
+SHOTS = (ALL_HOME, BURST, CHAOS, GRAB, TOP, STOW, UNSTACK, HOP, LIFTOFF) + tuple(
     tower_shot(n) for n in range(MAX_TOWER + 1))
 
 # Hearts either side of the boxes as they land (screen px, glyph top-left at 2x).
@@ -61,6 +64,11 @@ _FEET = 31
 # (bottom left, to x 84), the first ones clear of the Odd Corner's tower too.
 _PARADE = ((178, 192), (150, 204), (122, 190), (94, 202), (164, 214))
 _WANDER_PX = 18
+# Climbing on and off the tower: a hop, HOP_S long. Coming down, the top one
+# goes first and the next UNSTACK_EVERY later (Chris's playtest 2026-12-10:
+# they'd been flashing from the tower straight onto the floor).
+HOP_S, UNSTACK_EVERY = 0.45, 0.5
+STOW_S = TOSS_S  # the batteries, from the top critter's paws to your hand
 _MIN_X = 88  # ...even wandering
 # The chaos: each hops back and forth across the rug at its own pace.
 _CHAOS_X, _CHAOS_MID = 104, 78
@@ -73,14 +81,24 @@ def parade_place(i):
     return x, feet - _FEET
 
 
-def parade_at(i, t):
-    """The i-th critter of the parade, `t` s into a room: wandering about its
-    spot, hopping. (x, y top-left, heading right)."""
+def parade_at(i, t, way=1):
+    """The i-th critter of the parade, `t` s after it got to its spot:
+    wandering about it, hopping; first off the way it was going (`way`, 1
+    right, -1 left). At t 0 it's right on its spot, feet down, so the walk in
+    (or the hop off the tower) runs straight on into this with no jump.
+    (x, y top-left, heading right)."""
     x, y = parade_place(i)
     w = 1.6 + 0.35 * i
-    a = w * t + 1.1 * i
-    hop = (6 + 2 * (i % 3)) * abs(math.sin(math.pi * t / (0.32 + 0.04 * i)))
-    return max(_MIN_X, int(x + _WANDER_PX * math.sin(a))), int(y - hop), math.cos(a) > 0
+    a = w * max(t, 0.0)
+    hop = (6 + 2 * (i % 3)) * abs(math.sin(math.pi * max(t, 0.0) / (0.32 + 0.04 * i)))
+    return (max(_MIN_X, int(x + way * _WANDER_PX * math.sin(a))), int(y - hop),
+            (way > 0) == (math.cos(a) > 0))
+
+
+def unstack_landed(i, n):
+    """When the i-th critter up a tower of n is down on the floor, s into
+    the UNSTACK shot: the top one first."""
+    return (n - 1 - i) * UNSTACK_EVERY + HOP_S
 
 
 def chaos_place(i, t):
@@ -119,6 +137,12 @@ def tower(n=MAX_TOWER):
     return beats
 
 
+def unstack(n=MAX_TOWER):
+    """The batteries into your hand, then the tower down, one by one."""
+    return [Beat(shot=STOW, duration=STOW_S + 0.3),
+            Beat(shot=UNSTACK, duration=unstack_landed(0, max(n, 1)) + 0.4)]
+
+
 def hop():
     return [Beat(shot=HOP, emanata=_HEARTS, duration=3.4)]
 
@@ -131,6 +155,7 @@ def liftoff():
 # Cutscene names, as in hunt.Hunt.cutscenes.
 BURST_SCENE = "burst"
 TOWER_SCENE = "tower"
+UNSTACK_SCENE = "unstack"
 HOP_SCENE = "hop"
 LIFTOFF_SCENE = "liftoff"
 
@@ -138,6 +163,8 @@ LIFTOFF_SCENE = "liftoff"
 CUTSCENES = {
     BURST_SCENE: (lambda n: burst(), ALL_HOME, CHAOS),
     TOWER_SCENE: (tower, tower_shot(0), TOP),
+    # ...and after it, the parade milling about again (no shot).
+    UNSTACK_SCENE: (unstack, TOP, None),
     HOP_SCENE: (lambda n: hop(), None, None),
     LIFTOFF_SCENE: (lambda n: liftoff(), None, None),
 }

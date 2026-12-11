@@ -16,7 +16,11 @@ turns it into the beats the BeatPlayer plays (beats.py):
 - opening a present after the ending (cd-342.54) shouts YUM! beside the treat
   rising out of it, over the caption that counts it;
 - a critter heard from the next room (News.call) says its word last, in a
-  balloon whose tail points at the exit it's through.
+  balloon whose tail points at the exit it's through;
+- the ending (CHARGED) hides the room's name from its first caption to its
+  last, the reindeer's flight between them too: most of its captions sit over
+  the name anyway, and Santa's note, in the middle, left it showing for just
+  that one (Chris's playtest 2026-12-10).
 
 Pure data, no displayio, so it runs under desktop Python
 (tests/test_storyboard.py).
@@ -26,7 +30,7 @@ import finale
 import reveal
 from beats import Beat
 from rooms import DOWN, LEFT, RIGHT, UP
-from story import ESCAPE_SCENE, FOUND, OPENED, RETRIEVED
+from story import CHARGED, ESCAPE_SCENE, FOUND, OPENED, RETRIEVED
 
 _FOUND_BURST = "Found!"
 _BONK_BURST = "Bonk!"
@@ -116,6 +120,8 @@ def beats(news, icon=None):
         shown[0].emanata = _HEARTS
     elif news.event == OPENED and shown:
         shown[0].burst, shown[0].burst_at = _YUM_BURST, _YUM_AT
+    elif news.event == CHARGED:
+        _no_name_from_the_words(shown)
     if news.call is not None:
         word, direction = news.call
         shown.append(Beat(speech=word, tail=_CALL_TAILS[direction]))
@@ -123,6 +129,15 @@ def beats(news, icon=None):
         shown.append(Beat(score=tuple((icon(name) if icon is not None else name, count, new)
                                       for name, count, new in news.score)))
     return shown
+
+
+def _no_name_from_the_words(shown):
+    """The room's name off from the first caption on (the hop home before it
+    keeps it: you've just walked in)."""
+    words = False
+    for beat in shown:
+        words = words or beat.caption is not None
+        beat.no_name = words
 
 
 def bonk():

@@ -103,6 +103,50 @@ class TestCutscenes(unittest.TestCase):
             self.assertEqual(len(towers), min(size, finale.MAX_TOWER), size)
 
 
+    def test_the_batteries_go_in_your_hand_before_everyone_heads_home(self):
+        game = hunt.Hunt(rooms.make_world(), critters.make_roster(choice=lambda o: o[0]))
+        game.skip_to_finale()
+        game.start()
+        game._world.current = "Odd Corner"
+        news = game.news(game.entered())
+        shots = [(b.shot, b.caption) for b in storyboard.beats(news)]
+        got = shots.index((finale.TOP, "Got them!"))  # held up, then...
+        self.assertEqual([shot for shot, _ in shots[got + 1:got + 3]],
+                         [finale.STOW, finale.UNSTACK])
+        self.assertEqual(shots[got + 3], (None, "Now, everyone\nhome!"))
+
+
+class TestTheEnding(unittest.TestCase):
+    """Chris's playtest 2026-12-10: the room's name stayed up over Santa's
+    note, in the middle, though off for the captions over it either side."""
+
+    def _ending(self):
+        game = hunt.Hunt(rooms.make_world(), critters.make_roster(choice=lambda o: o[0]),
+                         player="Test2")
+        game.skip_to_finale()
+        game.start()
+        game._world.current = "Odd Corner"
+        game.entered()
+        game._world.current = critters.HOME
+        news = game.news(game.entered())
+        self.assertEqual(news.event, story.CHARGED)
+        return storyboard.beats(news)
+
+    def test_the_name_is_off_from_the_first_words_to_the_last(self):
+        beats = self._ending()
+        first = next(i for i, b in enumerate(beats) if b.caption)
+        self.assertFalse(any(b.no_name for b in beats[:first]))  # the hop home: just walked in
+        self.assertTrue(all(b.no_name for b in beats[first:]))
+        self.assertIn(hunt.NOTE, " ".join(b.caption.replace("\n", " ") for b in beats
+                                          if b.caption))
+        shots = [b.shot for b in beats[first:]]
+        self.assertIn(finale.LIFTOFF, shots)  # the flight between the words: off too
+
+    def test_other_captions_leave_the_name_to_the_layout(self):
+        news = News(["Got the yarn!"], event=story.TOOK)
+        self.assertFalse(any(b.no_name for b in storyboard.beats(news)))
+
+
 class TestFromTheHunt(unittest.TestCase):
     """Hunt.news() carries everything the storyboard needs."""
 

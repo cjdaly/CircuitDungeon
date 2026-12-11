@@ -181,7 +181,9 @@ def scenes():
     s.go(LEFT, LEFT, UP)
     yield "05_yarn", s.at(0.1)
     s.tap()
-    yield "06_holding_yarn", s.at(0.1)
+    yield "05a_yarn_flying", s.at(0.15)  # into your hand, in an arc (walk.toss)
+    yield "05b_yarn_flying_more", s.at(0.25)
+    yield "06_holding_yarn", s.at(0.4)
     s.go(DOWN, RIGHT, RIGHT)
     s.tap()
     yield "07_cat_follows", s.at(0.1)
@@ -344,6 +346,10 @@ def finale_scenes():
     yield "f10_tower5", s.at(0.5)
     yield "f11_grab", s.next_beat().at(0.8)
     yield "f12_got_them", s.next_beat().at(0.3)
+    yield "f12a_stow", s.next_beat().at(0.25)  # the batteries on their way to your hand
+    yield "f12b_unstack", s.next_beat().at(0.9)  # the tower coming down, top first
+    yield "f12c_unstack_more", s.at(0.6)
+    yield "f12d_everyone_home", s.at(1.5)
     yield "f13_carrying", s.skip().at(0.3)
     s.arrive("Living Room")
     yield "f14_hop", s.at(1.3)

@@ -6,16 +6,24 @@ Out of the shots (finale.py) it draws:
   burst     every critter springs up out of its box, landing on the floor
   chaos     ...and hops back and forth across the rug, glitching (flickering out)
   tower<n>  in the Odd Corner, n critters stacked under the shelf, the newest
-            dropping on; the batteries still up on the shelf
+            hopping up from where it was milling about with the rest; the
+            batteries still up on the shelf
   grab      the top one takes the batteries
   top       ...and holds them up
+  stow      ...and they fly down into your hand, bottom left: scene_view
+            throws them (its toss, the same as any item you pick up), from
+            GRAB_AT, so here they're gone
+  unstack   the tower comes down, the top one first, each hopping off to its
+            spot and milling about there: the parade again, run on with no
+            jump into the captions after (Chris's playtest 2026-12-10)
   hop       home: each critter, in turn, hops from the parade onto its box
   liftoff   the reindeer flies a figure 8 round the tree, twice, then back
             onto its box (cd-342.58)
 
 and, with no shot, the parade: every loose critter on the floor, coming in
-behind you by the edge you came through, then wandering and hopping about,
-in whatever room you're in (cd-342.52). ("all_home", everyone on
+behind you by the edge you came through, hopping, then wandering and hopping
+about, in whatever room you're in (cd-342.52); each starts milling from right
+where it got to, going the way it was, so nothing jumps (2026-12-10). ("all_home", everyone on
 their boxes before the burst, is just the presents: SceneView draws it.)
 
 The critters are 1x (32px), like the one following you home in the hunt, and
@@ -31,7 +39,8 @@ import finale
 import scene_art
 from finale import chaos_place, flight_place, parade_at, parade_place
 from home_view import SLOTS, first_frame
-from walk import Steady, come_in
+from walk import Steady, bob, come_in
+from rooms import LEFT, RIGHT
 
 _ON_BOX = 24  # home_view's: a critter at home sits this far up from its box's top
 _FRAME_S = 0.2
@@ -40,13 +49,15 @@ _FRAME_S = 0.2
 # top, forward from the back wall (feet at 162), not out of the sky.
 _COME_IN_S, _COME_IN_GAP_S = 1.0, 0.18
 _BACK_Y = 162 - 31
+_STEP_S, _STEP_PX = 0.2, 3  # a hop each step on the way in
 
 # The tower in the Odd Corner, under the shelf (scene_view's _SHELF_*).
 _TOWER_X, _TOWER_Y = 104, 150  # the bottom critter's top-left
 _TOWER_STEP = 22  # each one stands this far up the one below
-_TOWER_DROP_PX, _TOWER_DROP_S = 40, 0.25
+_HOP_ARC_PX = 24  # how high over a straight line a hop on or off the tower goes
 _SHELF_X, _SHELF_Y = 138, 68  # the batteries, up on it
 _GRAB_X, _GRAB_Y = 116, 66  # ...and in the top critter's paws
+GRAB_AT = (_GRAB_X, _GRAB_Y)  # (top-left, 1x): where STOW throws them from
 _GRAB_S = 0.5
 
 # The burst: up out of its box, landing on the floor for the chaos (finale.py).
@@ -62,6 +73,14 @@ _EASE_S = 0.5
 def tower_place(k):
     """Top-left of the k-th critter up the tower (0 at the bottom)."""
     return _TOWER_X, _TOWER_Y - k * _TOWER_STEP
+
+
+def _hop(sx, sy, ex, ey, u):
+    """A hop from (sx, sy) to (ex, ey), `u` of the way (0..1): over in a line,
+    up in an arc."""
+    u = min(max(u, 0.0), 1.0)
+    return (int(sx + (ex - sx) * u),
+            int(sy + (ey - sy) * u - _HOP_ARC_PX * math.sin(math.pi * u)))
 
 
 def _ease(u):
@@ -96,20 +115,37 @@ class FinaleView:
         self._clock = Steady()  # the parade's time in (cd-342.57)
         self._shot = None
         self._shot_at = 0.0
+        self._from_tower = False  # the parade's coming down off the tower (UNSTACK)
+        self._climb_from = None  # (x, y): where the one hopping up the tower set off
 
     def show(self, parade, came_by=None, now=0.0):
         """The critters following you (story.Scene.parade), or None, and the
         edge they're coming in by (Scene.follower_from). The last parade is
         kept: the ending's shots play after they're all home."""
+        parade = tuple(parade)[:len(self._grids)] if parade else ()
+        if (came_by is None and self._walking and parade == self._parade
+                and self._shot is None):
+            return  # the same room, shown again (a tap): they mill on, no jump
         self._walking = bool(parade)
         self._came_by = came_by
+        self._from_tower = False
         self._clock.start(now)
         if parade:
-            self._parade = tuple(parade)[:len(self._grids)]
+            self._parade = parade
             self._frames = tuple(first_frame(sprite) for _, sprite in self._parade)
 
     def shot(self, name, now):
         """Start drawing a finale shot; None goes back to just the parade."""
+        if name is not None and name.startswith(finale.TOWER) and name != self._shot:
+            # Who's hopping up now sets off from where it's milling.
+            k = int(name[len(finale.TOWER):]) - 1
+            if 0 <= k < len(self._frames):
+                x, y, _right, _still = self._parade_pos(k, self._clock.t)
+                self._climb_from = (x, y)
+        if name == finale.UNSTACK:
+            self._from_tower = True  # the parade from here on, starting on the tower
+            self._came_by = None
+            self._clock.start(now)
         self._shot = name
         self._shot_at = now
 
@@ -128,8 +164,10 @@ class FinaleView:
             self._draw_burst(t, step)
         elif shot == finale.CHAOS:
             self._draw_chaos(t + _BURST_S, step)
-        elif shot.startswith(finale.TOWER) or shot in (finale.GRAB, finale.TOP):
-            self._draw_tower(shot, t, step)
+        elif shot == finale.UNSTACK:
+            self._draw_parade(now, step)
+        elif shot.startswith(finale.TOWER) or shot in (finale.GRAB, finale.TOP, finale.STOW):
+            self._draw_tower(shot, t, now, step)
         elif shot == finale.HOP:
             self._draw_hop(t, step)
         elif shot == finale.LIFTOFF:
@@ -152,17 +190,36 @@ class FinaleView:
         x, y = SLOTS[slot]
         return slot, (x, y - _ON_BOX)
 
+    def _parade_pos(self, i, t):
+        """Where the i-th of the parade is, `t` s on the parade's clock:
+        (x, y top-left, heading right, standing still on the tower)."""
+        if self._from_tower:  # coming down off the tower, the top one first
+            landed = finale.unstack_landed(i, len(self._frames))
+            if t < landed - finale.HOP_S:
+                x, y = tower_place(i)
+                return x, y, False, True
+            if t < landed:
+                (sx, sy), (ex, ey) = tower_place(i), parade_place(i)
+                x, y = _hop(sx, sy, ex, ey, (t - landed + finale.HOP_S) / finale.HOP_S)
+                return x, y, ex > sx, False
+            return parade_at(i, t - landed, 1 if parade_place(i)[0] >= _TOWER_X else -1) + (False,)
+        if self._came_by is None:
+            return parade_at(i, t) + (False,)
+        late = t - i * _COME_IN_GAP_S  # one after another
+        if late < _COME_IN_S:
+            home = parade_place(i)
+            x, y, _moving = come_in(self._came_by, home, late, _COME_IN_S,
+                                    size=critter_candidates.TILE, back=_BACK_Y)
+            return x, y - bob(late, _STEP_S, _STEP_PX), x < home[0], False
+        # ...then on the way it was going, so it doesn't turn on the spot.
+        way = -1 if self._came_by == RIGHT else 1 if self._came_by == LEFT else (1 - i % 2 * 2)
+        return parade_at(i, late - _COME_IN_S, way) + (False,)
+
     def _draw_parade(self, now, step):
         t = self._clock.tick(now)
         for i, frame in enumerate(self._frames):
-            late = t - i * _COME_IN_GAP_S  # one after another
-            if self._came_by is not None and late < _COME_IN_S:
-                x, y, _moving = come_in(self._came_by, parade_place(i), late, _COME_IN_S,
-                                        size=critter_candidates.TILE, back=_BACK_Y)
-                self._place(i, x, y, frame + step, x < parade_place(i)[0])
-            else:
-                x, y, right = parade_at(i, t)
-                self._place(i, x, y, frame + step, right)
+            x, y, right, still = self._parade_pos(i, t)
+            self._place(i, x, y, frame + (0 if still else step), right)
 
     def _draw_burst(self, t, step):
         u = _ease(t / _BURST_S)
@@ -181,20 +238,27 @@ class FinaleView:
             if (t + 0.61 * i) % _GLITCH_EVERY < _GLITCH_S:
                 self._grids[i].hidden = True  # flickers out: running flat
 
-    def _draw_tower(self, shot, t, step):
-        if shot in (finale.GRAB, finale.TOP):
-            stacked = len(self._frames)
-        else:
+    def _draw_tower(self, shot, t, now, step):
+        climbing = shot.startswith(finale.TOWER)
+        if climbing:
             stacked = min(int(shot[len(finale.TOWER):]), len(self._frames))
+        else:
+            stacked = len(self._frames)
+        clock = self._clock.tick(now)  # the ones still waiting mill on meanwhile
         for i, frame in enumerate(self._frames):
-            if i < stacked:
-                x, y = tower_place(i)
-                if i == stacked - 1 and shot.startswith(finale.TOWER):
-                    y -= int(_TOWER_DROP_PX * (1 - min(t / _TOWER_DROP_S, 1.0)))
-                self._place(i, x, y, frame + (step if i == stacked - 1 else 0))
-            else:  # still waiting in the parade
-                x, y = parade_place(i - stacked)
-                self._place(i, x, y, frame + step)
+            if i >= stacked:
+                x, y, right, _still = self._parade_pos(i, clock)
+                self._place(i, x, y, frame + step, right)
+                continue
+            x, y = tower_place(i)
+            if i == stacked - 1 and climbing and t < finale.HOP_S and self._climb_from:
+                sx, sy = self._climb_from  # hopping up from where it was
+                x, y = _hop(sx, sy, x, y, t / finale.HOP_S)
+                self._place(i, x, y, frame + step, x > sx)
+                continue
+            self._place(i, x, y, frame + (step if i == stacked - 1 else 0))
+        if shot == finale.STOW:
+            return  # on their way to your hand: scene_view's toss
         self._batteries.hidden = False
         if shot == finale.GRAB:
             u = _ease(t / _GRAB_S)

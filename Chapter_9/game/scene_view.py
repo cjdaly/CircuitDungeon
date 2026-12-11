@@ -11,7 +11,9 @@ disk):
 - found, it jumps out, shows as its big self, dances, and waits beside the
   spot for its lure (reveal.py, cd-342.53)
 - a lure (or what hides it: a snowman, a dark room) sits in its room, bobbing
-- the item in hand shows bottom left
+- the item in hand shows bottom left; picked up, it flies there in an arc
+  from where it was (walk.toss) -- a lure you tap, or the finale's batteries
+  off the tower (Chris's playtest 2026-12-10)
 - a critter following you home walks in behind you, by the edge you came in
   through, to the middle of the room, and hops about there till you move on
   (cd-342.50)
@@ -39,10 +41,10 @@ import critter_candidates
 import finale
 import reveal
 import scene_art
-from finale_view import FinaleView
+from finale_view import GRAB_AT, FinaleView
 from home_view import HomeView
 from story import BOX_HOME, HIDING, SHELF
-from walk import Steady, bob, come_in, go_out
+from walk import TOSS_S, Steady, bob, come_in, go_out, toss
 
 OBJECTS = scene_art.OBJECTS
 CRITTERS = scene_art.CRITTERS
@@ -75,6 +77,7 @@ _HELD_SCALE = 1
 _HELD_X, _HELD_Y = 46, 158
 _HELD_BACK = 0x241C2C
 _HELD_BACK_RADIUS = 22
+_HELD_MIDDLE = (_HELD_X + scene_art.TILE // 2, _HELD_Y + scene_art.TILE // 2)
 # A critter following you home, at 1x: on the floor in the middle of the room
 # (cd-342.51). Its feet (art row 31) at y 186 stand on every room's ground: the
 # indoor floors start at y 162 (build_backdrops.FLOOR_Y 78, at 2x), the outdoor
@@ -201,6 +204,11 @@ class SceneView:
         self._held = _art_grid(self._sheet, self._palette)
         held_icon.append(self._held)
         self._held_layer.append(held_icon)
+        # An item flying into your hand: drawn 2x for the first half of the
+        # way if it was big (a lure), 1x after, like the item in hand.
+        self._toss_layer = displayio.Group()
+        self._tossed = _art_grid(self._sheet, self._palette)
+        self._toss_layer.append(self._tossed)
 
         self._follow_layer = displayio.Group(x=_FOLLOW_X, y=_FOLLOW_Y)
         self._follower = _critter_grid(critters, critter_palette)
@@ -223,7 +231,8 @@ class SceneView:
         # The post-game's go last: nothing else is in a room by then.
         for layer in (self._behind, self._spot_layer, self._lure_layer,
                       self._front, self._held_layer, self._follow_layer,
-                      self._treat_layer, self._present_layer, self._visit_layer):
+                      self._treat_layer, self._present_layer, self._visit_layer,
+                      self._toss_layer):
             layer.hidden = True
             self.group.append(layer)
         self._finale = FinaleView(self._sheet, self._palette, self._tile_of, critters,
@@ -234,6 +243,11 @@ class SceneView:
 
         self._pose = None
         self._held_shown = False
+        self._held_item = None
+        self._shot = None  # the cutscene shot on, if any
+        self._lure_shown = None  # the lure in the middle of the room, to see it picked up
+        self._toss_from = None  # (x, y) middle, scale: where the item in flight set off
+        self._toss_at = 0.0
         self._lure_high = False
         self._critter_frame = 0
         self._follower_frame = 0
@@ -279,6 +293,15 @@ class SceneView:
             self._behind.x = reveal.HIDE_X
             self._front.x, self._front.y = reveal.WAIT
 
+        picked = (scene.held is not None and not self._held_shown
+                  and scene.held == self._lure_shown and not self._lure_high)
+        if picked:  # just took the lure: it flies from where it was bobbing
+            self._throw(scene.held, (_MIDDLE_X + _ART_PX // 2,
+                                     self._lure_layer.y + _ART_PX // 2), _ART_SCALE, now)
+        else:
+            self._toss_from = None  # anything else: an item in flight is in hand now
+            self._toss_layer.hidden = True
+        self._lure_shown = scene.lure
         self._lure_layer.hidden = scene.lure is None
         if scene.lure is not None:
             self._lure[0] = self._tile_of[scene.lure]
@@ -289,10 +312,11 @@ class SceneView:
         else:
             layer.scale, layer.x = _ART_SCALE, _MIDDLE_X
 
-        self._held_layer.hidden = scene.held is None or self._finale_shot
         self._held_shown = scene.held is not None
+        self._held_item = scene.held
         if scene.held is not None:
             self._held[0] = self._tile_of[scene.held]
+        self._show_held()
 
         self._follow_layer.hidden = scene.follower is None
         if scene.follower is not None:
@@ -303,6 +327,37 @@ class SceneView:
         self._show_postgame(scene, now)
         self._plan_dance()
         self.update(now)
+
+    def _throw(self, name, middle, scale, now):
+        """`name` flies into your hand from `middle` (screen x, y), drawn at
+        `scale` there: walk.toss, the same for a lure and the batteries."""
+        self._tossed[0] = self._tile_of[name]
+        self._toss_from = (middle, scale)
+        self._toss_at = now
+        self._toss_layer.hidden = False
+        self._fly(now)
+
+    def _fly(self, now):
+        (start, scale) = self._toss_from
+        u = (now - self._toss_at) / TOSS_S
+        if u >= 1.0:  # in your hand
+            self._toss_from = None
+            self._toss_layer.hidden = True
+            self._show_held()
+            return
+        x, y = toss(start, _HELD_MIDDLE, u)
+        scale = scale if u < 0.5 else _HELD_SCALE  # big things shrink to fit on the way
+        half = scene_art.TILE * scale // 2
+        layer = self._toss_layer
+        layer.scale, layer.x, layer.y = scale, x - half, y - half
+
+    def _show_held(self):
+        """The item in hand shows bottom left: not while it's still flying
+        there, nor under a finale shot (they draw their own batteries) but the
+        tower coming down, by when they're in your hand."""
+        finale_hides = self._finale_shot and self._shot not in (finale.STOW, finale.UNSTACK)
+        self._held_layer.hidden = (not self._held_shown or self._toss_from is not None
+                                   or finale_hides)
 
     def _show_postgame(self, scene, now):
         """The present here, its treat, and who's wandering through (cd-342.54)."""
@@ -393,8 +448,12 @@ class SceneView:
         post-game's treat and visitor move, so they count where they'll be: the
         treat risen out of its present, the visitor anywhere on its wander."""
         skip = [layer for layer, _home in self._dancers()]
-        skip += [self._treat_layer, self._visit_layer]
+        skip += [self._treat_layer, self._visit_layer, self._toss_layer]
         rects = clearance.things_in(self.group, skip=skip)
+        if self._toss_from is not None:  # where it's landing, as the item in hand
+            r = _HELD_BACK_RADIUS
+            rects.append(((_HELD_MIDDLE[0] - r, _HELD_MIDDLE[1] - r,
+                           _HELD_MIDDLE[0] + r, _HELD_MIDDLE[1] + r), _POSTGAME_WEIGHT))
         if not self._treat_layer.hidden:
             rects.append(((_MIDDLE_X, _TREAT_Y, _MIDDLE_X + _ART_PX, _TREAT_Y + _ART_PX),
                           _POSTGAME_WEIGHT))
@@ -489,10 +548,11 @@ class SceneView:
         elif in_finale or self._finale_shot:
             self._home.show(self._boxes)  # as the scene has them (and every sitter back)
         self._finale_shot = in_finale
-        if in_finale:
-            self._held_layer.hidden = True  # the finale draws its own batteries
-        elif self._held_shown:
-            self._held_layer.hidden = False
+        if name == finale.STOW and self._shot != finale.STOW and self._held_shown:
+            half = scene_art.TILE // 2  # out of the top critter's paws, into your hand
+            self._throw(self._held_item, (GRAB_AT[0] + half, GRAB_AT[1] + half), 1, now)
+        self._shot = name
+        self._show_held()
 
     def update(self, now):
         self._home.update(now)
@@ -520,6 +580,8 @@ class SceneView:
             self._rise_treat(now)
         if not self._visit_layer.hidden:
             self._wander_through(self._visit_clock.tick(now))
+        if self._toss_from is not None:
+            self._fly(now)
         for layer, (x, y) in self._dance:
             if self._revealing and layer is self._front:
                 continue  # it dances its own way first

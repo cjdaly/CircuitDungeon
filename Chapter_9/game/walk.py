@@ -18,7 +18,8 @@ Pure logic, no displayio/board imports -- runs under plain desktop Python
 be reused when critters really move around rooms. come_in() is a follower
 walking in behind you (scene_view, cd-342.50); go_out() is the post-game's
 wandering critter leaving again (cd-342.54). Steady is the clock all the
-walk-ins run on (cd-342.57).
+walk-ins run on (cd-342.57). toss() is a thing flying into your hand, bottom
+left: a lure you tap, or the batteries off the tower (2026-12-10).
 """
 import math
 
@@ -144,6 +145,18 @@ def go_out(edge, start, t, seconds, size=64, width=240, back=None):
     u = min(max(t / seconds, 0.0), 1.0)
     u = u * u
     return int(sx + (ex - sx) * u), int(sy + (ey - sy) * u), t >= seconds
+
+
+TOSS_S, TOSS_ARC_PX = 0.6, 24  # into your hand: how long, how high over a line
+
+
+def toss(start, end, u, arc=TOSS_ARC_PX):
+    """Where a thing thrown from `start` to `end` ((x, y) centres) is, `u`
+    (0..1) of the way: easing off and in, up in an arc over the line."""
+    u = min(max(u, 0.0), 1.0)
+    e = u * u * (3 - 2 * u)
+    return (int(start[0] + (end[0] - start[0]) * e),
+            int(start[1] + (end[1] - start[1]) * e - arc * math.sin(math.pi * u)))
 
 
 def bob(now, step_period, px):

@@ -20,7 +20,7 @@ SCORE_S = 3.0  # the post-game's scoreboard
 class Beat:
     def __init__(self, caption=None, speech=None, tail=None, thought=None, burst=None,
                  emanata=(), shake=False, duration=None, shot=None, burst_at=None,
-                 score=None):
+                 score=None, no_name=False):
         """
         caption: text, a newline between its two lines at most
         speech, tail: balloon text, and the (x, y) its tail points at
@@ -32,6 +32,7 @@ class Beat:
         duration: seconds; None picks one from the content
         shot: what the scene under the words shows, for a cutscene (home_view)
         score: the post-game's scoreboard, ((icon, count, new), ...) (score_view)
+        no_name: hide the room's name, wherever the words go (the ending)
         """
         self.caption = caption
         self.speech = speech
@@ -43,6 +44,7 @@ class Beat:
         self.shake = shake
         self.shot = shot
         self.score = score
+        self.no_name = no_name
         self.duration = self._default_duration() if duration is None else duration
 
     def _default_duration(self):

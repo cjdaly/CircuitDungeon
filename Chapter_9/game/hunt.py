@@ -213,7 +213,9 @@ class Hunt:
         self.stage = CARRYING
         self.held = "batteries"
         self.event = TOWER
-        self.cutscenes = ((1, finale.TOWER_SCENE),)
+        # Up the tower; then, after "Got them!", the batteries into your hand
+        # and the tower down again, before "Now, everyone home!".
+        self.cutscenes = ((1, finale.TOWER_SCENE), (2, finale.UNSTACK_SCENE))
         return ["The batteries! Everybody up!", "Got them!", "Now, everyone home!"]
 
     def _ending(self):

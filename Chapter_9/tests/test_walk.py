@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "game"))
 
 from rooms import DOWN, LEFT, RIGHT, UP  # noqa: E402
+import walk  # noqa: E402
 from walk import STEADY_STEP, Patrol, Steady, bob, come_in  # noqa: E402
 
 
@@ -155,6 +156,20 @@ class TestSteady(unittest.TestCase):
         x, _y, moving = come_in(RIGHT, (100, 140), clock.tick(1.5), 1.2)
         self.assertTrue(moving)
         self.assertGreater(x, 180)
+
+
+class TestToss(unittest.TestCase):
+    """walk.toss: a thing flying into your hand (2026-12-10)."""
+
+    def test_from_start_to_end(self):
+        self.assertEqual(walk.toss((120, 124), (62, 174), 0.0), (120, 124))
+        self.assertEqual(walk.toss((120, 124), (62, 174), 1.0), (62, 174))
+        self.assertEqual(walk.toss((120, 124), (62, 174), 2.0), (62, 174))
+
+    def test_up_in_an_arc_over_the_line(self):
+        x, y = walk.toss((120, 124), (62, 174), 0.5)
+        self.assertEqual(x, (120 + 62) // 2)
+        self.assertEqual(y, (124 + 174) // 2 - walk.TOSS_ARC_PX)
 
 
 if __name__ == "__main__":
