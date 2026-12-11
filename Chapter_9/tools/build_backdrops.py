@@ -2035,10 +2035,130 @@ def ornament_sleigh():
     return c
 
 
+def _big_stocking(c, x, y, col, cuff="w"):
+    """A stocking at twice stocking()'s size, toe to the left, top-left at (x, y)."""
+    c.box(x, y, x + 9, y + 5, cuff)  # the cuff
+    c.box(x + 1, y + 5, x + 8, y + 17, col)  # the leg
+    c.box(x - 5, y + 13, x + 8, y + 21, col)  # the foot
+    c.rect(x + 2, y + 6, x + 7, y + 19, col)  # no ink where leg meets foot
+    c.rect(x - 4, y + 14, x + 7, y + 20, col)
+    c.rect(x - 4, y + 18, x - 2, y + 20, cuff)  # the toe
+    c.rect(x + 6, y + 6, x + 7, y + 17, "#" if col in "bG" else "p")  # shadow side
+    c.vline(x + 4, y - 4, y - 1, "#")  # its hook
+
+
+def ornament_fireplace():
+    """Stockings hung on the mantel over the hearth; the game lights the fire."""
+    c = Canvas("r")
+    for x in range(5, SIZE, 10):  # the Living Room's damask stripes
+        c.vline(x, 0, 104, "p")
+    for x, y in scatter(16, 0, 2, SIZE - 1, 100, 31):
+        c.put(x, y, "O")
+    planks(c, 105, base="o", seam="p")
+    c.hline(0, SIZE - 1, 104, "w")
+    # A wreath on the wall over the mantel, a red bow.
+    c.ellipse(60, 16, 12, 11, "G")
+    c.ellipse(60, 16, 6, 5, "r")
+    c.ellipse(60, 16, 5, 4, "r", ink="r")
+    c.rect(54, 12, 66, 20, "p")
+    c.ellipse(60, 16, 5, 4, "p", ink="#")
+    for i, (x, y) in enumerate(scatter(9, 50, 6, 70, 26, 5)):
+        if abs(x - 60) > 7 or abs(y - 16) > 6:
+            c.put(x, y, "r" if i % 2 else "l")
+    c.box(56, 26, 64, 30, "r")
+    c.box(52, 27, 57, 31, "r")
+    c.box(63, 27, 68, 31, "r")
+    # The stone surround, the dark firebox, the grate and logs.
+    c.box(14, 38, 105, 104, "s")
+    for i, y in enumerate(range(42, 104, 6)):
+        c.hline(15, 104, y, "g")
+        for x in range(15 + (i % 2) * 5, 104, 10):
+            c.vline(x, y, y + 5, "g")
+    c.box(32, 60, 88, 104, "#")
+    c.rect(33, 61, 87, 70, "d")
+    shade(c, 33, 61, 87, 70, "#", "d")
+    c.rect(36, 96, 84, 98, "d")  # the grate
+    for x in range(38, 84, 6):
+        c.vline(x, 99, 103, "d")
+    c.box(38, 90, 62, 95, "o")  # logs
+    c.box(56, 88, 82, 94, "o")
+    for x, y in ((40, 92), (60, 90), (79, 91)):
+        c.put(x, y, "O")
+    c.rect(33, 100, 87, 103, "p")  # embers' glow on the hearth floor
+    shade(c, 33, 100, 87, 103, "O", "p")
+    glow(c, 60, 106, 22, "O", "o")  # the fire's light on the floor
+    # The mantel, garland along it, two candles, the stockings.
+    c.box(6, 32, 113, 38, "o")
+    c.hline(7, 112, 33, "O")
+    for x in range(8, 112, 3):
+        c.put(x, 31 - (x // 3) % 2, "G")
+        if x % 12 == 2:
+            c.put(x, 30, "r")
+    candle(c, 14, 30, h=7, color="w")
+    candle(c, 104, 30, h=7, color="w")
+    for x, col in ((20, "r"), (42, "G"), (68, "b"), (90, "y")):
+        _big_stocking(c, x, 43, col)
+    return c
+
+
+def ornament_snowman():
+    """A snowman in the yard under the moon; the game strings lights along the
+    house's roof and keeps the snow falling."""
+    c = Canvas("n")
+    night_sky(c, 84, seed=57, stars=30)
+    moon(c, 30, 24, 9)
+    glow(c, 30, 24, 16, "b", "n")
+    # The house, right: the game hangs its lights along the roof (SNOWMAN_EAVES).
+    c.rect(78, 64, SIZE - 1, 90, "p")
+    for j in range(15):  # gable roof, peak at (100, 49), snow on the edges
+        half = 22 * j // 14
+        c.hline(100 - half, 100 + half, 49 + j, "p")
+        c.put(100 - half, 49 + j, "w")
+        c.put(100 + half, 49 + j, "w")
+    c.hline(78, SIZE - 1, 64, "w")
+    c.box(84, 70, 93, 80, "y")
+    c.box(104, 70, 113, 80, "y")
+    for x0 in (84, 104):
+        c.vline(x0 + 4, 71, 79, "O")
+        c.hline(x0 + 1, x0 + 8, 75, "O")
+    pine(c, 10, 86, 24)
+    pine(c, 66, 84, 16)
+    snow_ground(c, 86, seed=41)
+    shade(c, 0, 86, 76, 96, "c", "w")  # the snowman's long moon shadow
+    # The snowman: three balls, a hat, a carrot, coal, stick arms, a scarf.
+    for cy, r in ((96, 17), (72, 12), (53, 9)):
+        c.ellipse(44, cy, r, r, "w")
+        shade(c, 44 + r // 3, cy - r, 44 + r, cy + r, "c", "w")
+    for y in (68, 74, 80):
+        c.put(44, y, "#")
+    for x0, dx in ((32, -1), (56, 1)):  # stick arms, a twig at each end
+        for j in range(12):
+            c.put(x0 + dx * j, 70 - j // 2, "o")
+        c.put(x0 + dx * 11, 62, "o")
+        c.put(x0 + dx * 13, 64, "o")
+    c.put(41, 51, "#")
+    c.put(47, 51, "#")
+    c.hline(44, 50, 54, "O")
+    c.hline(44, 47, 55, "O")
+    for x in range(40, 49, 2):
+        c.put(x, 58, "#")
+    c.box(33, 60, 55, 63, "r")  # the scarf, an end hanging down
+    c.box(48, 63, 52, 72, "r")
+    c.hline(49, 51, 66, "w")
+    c.hline(49, 51, 69, "w")
+    c.box(36, 42, 52, 44, "#")  # the hat's brim and crown
+    c.box(38, 31, 50, 42, "#")
+    c.rect(39, 38, 49, 40, "r")
+    c.put(40, 33, "d")
+    return c
+
+
 ORNAMENTS = {
     "ornament_tree.bmp": ornament_tree,
     "ornament_candy.bmp": ornament_candy,
     "ornament_sleigh.bmp": ornament_sleigh,
+    "ornament_fireplace.bmp": ornament_fireplace,
+    "ornament_snowman.bmp": ornament_snowman,
 }
 
 
