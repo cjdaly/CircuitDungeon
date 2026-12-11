@@ -17,7 +17,9 @@ Voltage = raw / 65535 * 3.3 * ratio; the BAT_ADC divider is unconfirmed
 was present (charging or full), so only the stretches between them count as
 drain. Each record also says how often motion woke the board from deep idle
 and by how much (the peak move from rest, m/s^2): a lot of wakes barely over
-power.WAKE_SHIFT means it's waking on bumps, not pickups.
+power.WAKE_SHIFT means it's waking on bumps, not pickups. And free RAM, in KB
+after a garbage collect, as each record went and the least seen in its
+interval: a slide over a run's hours is a slow leak (each run starts at boot).
 """
 import argparse
 import os
@@ -97,6 +99,23 @@ def runs(recs):
     return out
 
 
+def ram_summary(run):
+    """One line on a run's free RAM: where it started and ended, the least,
+    and the slide per day by a straight-line fit (a leak, if it keeps going)."""
+    points = [(r[4], r[8]) for r in run if r[8]]
+    lows = [r[9] for r in run if r[9]]
+    if len(points) < 2:
+        return "RAM: not enough readings yet"
+    n = len(points)
+    mx = sum(m for m, _ in points) / n
+    my = sum(k for _, k in points) / n
+    var = sum((m - mx) ** 2 for m, _ in points)
+    slope = sum((m - mx) * (k - my) for m, k in points) / var if var else 0.0
+    return "RAM: {} KB free at minute {}, {} KB at minute {}; least {} KB; trend {:+.1f} KB/day".format(
+        points[0][1], points[0][0], points[-1][1], points[-1][0], min(lows or [0]),
+        slope * 60 * 24)
+
+
 def report(data, ratio, mah, device, csv_path=None):
     recs = records(data)
     print("{}: {} records, {} runs (ratio x{}, {} mAh)".format(
@@ -120,16 +139,17 @@ def report(data, ratio, mah, device, csv_path=None):
             if mah and batt_hours > 0:
                 print("   -> roughly {:.1f} mA average (rough: voltage-curve percent)".format(
                     mah * drop / 100 / batt_hours))
-        print("    min    volts   ~%   lit%  deep%  wakes  peak")
+        print("   " + ram_summary(run))
+        print("    min    volts   ~%   lit%  deep%  wakes  peak  freeK  lowK")
         for rec, v in zip(run, volts):
-            kind, lit, deep, seq, minutes, raw, wakes, peak = rec
-            print("   {:5d}   {:.3f}  {:3.0f}   {:3d}   {:3d}   {:3d}  {:4.1f}{}".format(
-                minutes, v, percent(v), lit, deep, wakes, peak / 10,
+            kind, lit, deep, seq, minutes, raw, wakes, peak, free, low = rec
+            print("   {:5d}   {:.3f}  {:3.0f}   {:3d}   {:3d}   {:3d}  {:4.1f}  {:5}  {:4}{}".format(
+                minutes, v, percent(v), lit, deep, wakes, peak / 10, free or "-", low or "-",
                 "  boot" if kind == KIND_BOOT else ""))
-            rows.append((n, minutes, raw, round(v, 3), lit, deep, wakes, peak / 10))
+            rows.append((n, minutes, raw, round(v, 3), lit, deep, wakes, peak / 10, free, low))
     if csv_path:
         with open(csv_path, "w") as f:
-            f.write("run,minutes,raw,volts,lit_pct,deep_pct,wakes,peak\n")
+            f.write("run,minutes,raw,volts,lit_pct,deep_pct,wakes,peak,free_kb,low_kb\n")
             for row in rows:
                 f.write(",".join(str(x) for x in row) + "\n")
         print("\nwrote", csv_path)

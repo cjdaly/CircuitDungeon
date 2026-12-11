@@ -101,6 +101,7 @@ class Game:
         self._stats = _LoopStats(clock())
         self._sensors = Sensors(touch, imu, clock, self._stats, bus_recovery, self._tlog)
         self._power = PowerManager(display, backlight, self._sensors, clock, power, drain)
+        self._drain = drain  # ...which also keeps the least free RAM (note_free)
         self._ornament = OrnamentScreen(nav.backdrop, width, height, self._power, self._sensors)
         self._modes = modes.ModeController()
         self._mode = self._modes.mode
@@ -234,6 +235,8 @@ class Game:
         if now >= self._next_gc:
             gc.collect()
             self._next_gc = now + _GC_INTERVAL
+            if self._drain is not None:  # what's held, for the overnight log
+                self._drain.note_free(gc.mem_free())
         stats = self._stats
         stats.ticks += 1
         stats.tick_s = max(stats.tick_s, self._clock() - now)

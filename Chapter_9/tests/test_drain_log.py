@@ -13,7 +13,7 @@ from drain_log import KIND_BOOT, KIND_SAMPLE, SIZE, DrainLog, records  # noqa: E
 
 
 def _blank(slots=8):
-    return bytearray(b"\xff" * (SIZE * slots))
+    return bytearray(b"\xff" * (SIZE * slots + 4))  # and the layout byte, 2 spare, the tag's
 
 
 class _Adc:
@@ -45,9 +45,10 @@ class TestDrainLog(unittest.TestCase):
             log.tick(t, lit=t <= 150, asleep=t > 300)
         recs = records(nvm)
         self.assertEqual([r[0] for r in recs], [KIND_BOOT, KIND_SAMPLE])
-        kind, lit, deep, seq, minutes, raw, wakes, peak = recs[1]
+        kind, lit, deep, seq, minutes, raw, wakes, peak, free, low = recs[1]
         self.assertEqual((lit, deep, seq, minutes), (25, 50, 1, 10))
         self.assertEqual((wakes, peak), (0, 0))
+        self.assertEqual((free, low), (0, 0))  # no RAM reader: not measured
 
     def test_counts_wakes_and_the_biggest_move_per_interval(self):
         nvm = _blank()
@@ -93,6 +94,89 @@ class TestDrainLog(unittest.TestCase):
         self.assertIsNotNone(log.failed)
         log.tick(120.0, True, False)  # quietly does nothing
         self.assertEqual(log.writes, 0)
+
+    def test_free_ram_as_each_record_goes_and_the_least_in_between(self):
+        nvm = _blank()
+        frees = iter([140 * 1024 + 500])
+        log = DrainLog(nvm, _Adc(), 60, 0.0, free=lambda: next(frees))
+        log.note_free(120 * 1024)  # the game's own collects, while awake
+        log.note_free(131 * 1024)
+        log.tick(60.0, True, False)
+        recs = records(nvm)
+        # Not at boot (the game's not loaded yet); then as it goes, and the least.
+        self.assertEqual([(r[8], r[9]) for r in recs], [(0, 0), (140, 120)])
+
+    def test_the_least_starts_again_each_interval(self):
+        nvm = _blank()
+        log = DrainLog(nvm, _Adc(), 60, 0.0, free=lambda: 100 * 1024)
+        log.note_free(50 * 1024)
+        log.tick(60.0, False, True)
+        log.tick(120.0, False, True)
+        self.assertEqual([r[9] for r in records(nvm)], [0, 50, 100])
+
+    def test_ram_is_capped_to_a_byte(self):
+        nvm = _blank()
+        log = DrainLog(nvm, _Adc(), 60, 0.0, free=lambda: 400 * 1024)
+        log.tick(60.0, False, True)
+        self.assertEqual(records(nvm)[1][8], 255)
+
+    def test_an_old_layout_log_is_wiped_not_misread(self):
+        import struct
+
+        nvm = bytearray(b"\xff" * 4096)
+        nvm[4095] = 7  # the gift tag's turn counter: left alone
+        for slot in range(341):  # a full log of the 12-byte layout, raw bytes all 0xD3
+            nvm[slot * 12:slot * 12 + 12] = struct.pack(
+                "<BBBBHHHBB", 0xD2, 1, 0xD3, 0xD3, slot, slot, 0xD3D3, 0xD3, 0xD3)
+        DrainLog(nvm, _Adc(), 60, 0.0)
+        recs = records(nvm)
+        self.assertEqual(len(recs), 1)  # just this boot's
+        self.assertEqual(recs[0][0], KIND_BOOT)
+        self.assertEqual(nvm[4095], 7)
+        self.assertTrue(all(b == 0xFF for b in nvm[SIZE:4092]))
+
+    def test_a_log_in_this_layout_is_kept(self):
+        nvm = bytearray(b"\xff" * 4096)
+        log = DrainLog(nvm, _Adc(), 60, 0.0)
+        log.tick(60.0, False, True)
+        DrainLog(nvm, _Adc(), 60, 0.0)
+        self.assertEqual(len(records(nvm)), 3)
+
+    def test_slots_keep_clear_of_the_gift_tag_byte(self):
+        nvm = bytearray(b"\xff" * 4096)
+        nvm[4095] = 3
+        log = DrainLog(nvm, _Adc(), 1, 0.0)
+        for i in range(1, 400):  # round the ring and more
+            log.tick(float(i), False, True)
+        self.assertEqual(nvm[4095], 3)
+        self.assertEqual(len(records(nvm)), 292)
+
+
+class TestReport(unittest.TestCase):
+    def setUp(self):
+        tools = os.path.join(os.path.dirname(__file__), "..", "tools")
+        sys.path.insert(0, tools)
+        self.addCleanup(sys.path.remove, tools)
+        import drain_report
+
+        self.report = drain_report
+
+    def _run(self, frees):
+        return [(KIND_SAMPLE, 0, 0, i, i * 60, 40000, 0, 0, free, free - 5)
+                for i, free in enumerate(frees)]
+
+    def test_a_steady_run_shows_no_trend(self):
+        line = self.report.ram_summary(self._run([120, 120, 120, 120, 120]))
+        self.assertIn("trend +0.0 KB/day", line)
+        self.assertIn("least 115 KB", line)
+
+    def test_a_slide_shows_as_a_trend(self):
+        line = self.report.ram_summary(self._run([130, 128, 126, 124, 122]))  # 2 KB/hour
+        self.assertIn("trend -48.0 KB/day", line)
+
+    def test_no_readings_says_so(self):
+        run = [(KIND_BOOT, 0, 0, 0, 0, 40000, 0, 0, 0, 0)]
+        self.assertIn("not enough", self.report.ram_summary(run))
 
 
 if __name__ == "__main__":

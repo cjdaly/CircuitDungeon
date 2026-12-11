@@ -4,6 +4,7 @@
 Hardware bootstrap only -- the game loop itself is app.run(), which takes its
 hardware as arguments so it can be smoke-tested off-device.
 """
+import gc
 import os
 import time
 
@@ -71,6 +72,12 @@ def next_tag_turn():
         return 0
 
 
+def _free_after_collect():
+    """Free RAM, bytes, with the garbage gone: what's really held (a leak shows)."""
+    gc.collect()
+    return gc.mem_free()
+
+
 def make_drain_log():
     """The battery drain logger if settings.toml has POWER_LOG = "<minutes>", else None."""
     minutes = os.getenv("POWER_LOG")
@@ -80,7 +87,8 @@ def make_drain_log():
     from drain_log import DrainLog
 
     log = DrainLog(
-        microcontroller.nvm, hardware.BatteryAdc(), float(minutes) * 60, time.monotonic()
+        microcontroller.nvm, hardware.BatteryAdc(), float(minutes) * 60, time.monotonic(),
+        free=_free_after_collect,
     )
     print("drain log on: every {} min".format(minutes))
     return log
