@@ -557,6 +557,54 @@ class TestDifficulty(unittest.TestCase):
         self.assertEqual(self.game.tapped(), ["Nothing here"])
 
 
+class TestHomeLife(unittest.TestCase):
+    """cd-342.74 (Chris's playtest 2026-12-10): back at the tree after the
+    ending, one or two critters are out looking for treats and the rest hop
+    about (home_life.py)."""
+
+    def setUp(self):
+        import random
+
+        self.world = rooms.make_world()
+        self.game = hunt.Hunt(self.world, critters.make_roster(choice=first_choice),
+                              rng=random.Random(3))
+        self.game.skip_to_postgame()
+        self.game.start()
+
+    def back_home(self):
+        self.assertTrue(self.world.move(rooms.RIGHT))
+        self.game.entered()
+        self.assertTrue(self.world.move(rooms.LEFT))
+        self.game.entered()
+        return self.game.scene().home_life
+
+    def test_not_till_you_come_back(self):
+        self.assertIsNone(self.game.scene().home_life)  # just after the ending: on their boxes
+
+    def test_one_or_two_out_and_the_rest_at_home(self):
+        outs = set()
+        for _ in range(30):
+            crew, away, seed, doors = self.back_home()
+            self.assertEqual([species for species, _ in crew],
+                             [species for species, _state, _ in self.game.scene().boxes])
+            self.assertTrue(set(away) <= set(species for species, _ in crew))
+            self.assertIsInstance(seed, int)
+            self.assertIn(rooms.LEFT, doors)
+            outs.add(len(away))
+        self.assertEqual(outs, {1, 2})
+
+    def test_a_tap_keeps_it_going(self):
+        life = self.back_home()
+        self.game.tapped()
+        self.assertIs(self.game.scene().home_life, life)
+
+    def test_only_in_the_living_room(self):
+        self.back_home()
+        self.world.move(rooms.RIGHT)
+        self.game.entered()
+        self.assertIsNone(self.game.scene().home_life)
+
+
 class TestWholeGame(unittest.TestCase):
     """Plays every episode the way a player has to, in any order."""
 

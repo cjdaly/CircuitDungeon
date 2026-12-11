@@ -26,6 +26,11 @@ about, in whatever room you're in (cd-342.52); each starts milling from right
 where it got to, going the way it was, so nothing jumps (2026-12-10). ("all_home", everyone on
 their boxes before the burst, is just the presents: SceneView draws it.)
 
+And after it all, in the post-game: back in the Living Room, the critters at
+home hopping from box to box, one or two out looking for treats, now and then
+one coming or going (home_life.py, cd-342.74). The sitters on the boxes are
+hidden meanwhile: these grids are the critters then.
+
 The critters are 1x (32px), like the one following you home in the hunt, and
 come from scene_view's sheets; the presents are home_view's, whose sitters
 this hides while their critter is in the air. Everything is built once.
@@ -115,13 +120,24 @@ class FinaleView:
         self._clock = Steady()  # the parade's time in (cd-342.57)
         self._shot = None
         self._shot_at = 0.0
+        self._placed = [False] * len(self._grids)  # drawn this frame (update)
+        self._batteries_up = False
         self._from_tower = False  # the parade's coming down off the tower (UNSTACK)
+        self._life_spec = None  # story.Scene.home_life being played
+        self._life = None  # ...as a home_life.Life
+        self._life_frames = ()
+        self._life_clock = Steady()
         self._climb_from = None  # (x, y): where the one hopping up the tower set off
 
-    def show(self, parade, came_by=None, now=0.0):
+    def show(self, parade, came_by=None, now=0.0, life=None):
         """The critters following you (story.Scene.parade), or None, and the
         edge they're coming in by (Scene.follower_from). The last parade is
-        kept: the ending's shots play after they're all home."""
+        kept: the ending's shots play after they're all home. `life`:
+        Scene.home_life, or None; the same one again (a tap) plays on."""
+        if life is not self._life_spec:
+            self._life_spec = life
+            self._life = self._live(life) if life else None
+            self._life_clock.start(now)
         parade = tuple(parade)[:len(self._grids)] if parade else ()
         if (came_by is None and self._walking and parade == self._parade
                 and self._shot is None):
@@ -133,6 +149,30 @@ class FinaleView:
         if parade:
             self._parade = parade
             self._frames = tuple(first_frame(sprite) for _, sprite in self._parade)
+
+    def _live(self, life):
+        """A home_life.Life for Scene.home_life. Loaded only now: the story
+        never needs it (~RAM)."""
+        import home_life
+
+        crew, away, seed, doors = life
+        crew = crew[:len(self._grids)]
+        self._life_frames = tuple(first_frame(sprite) for _species, sprite in crew)
+        species = [s for s, _sprite in crew]
+        perches = [(x, y - _ON_BOX) for x, y in SLOTS[:len(crew)]]
+        return home_life.Life(perches, tuple(range(len(crew))),
+                              tuple(species.index(s) for s in away if s in species),
+                              doors, seed)
+
+    def _draw_life(self, now):
+        t = self._life_clock.tick(now)
+        sit = int(t / (_FRAME_S * 3)) % 2  # home_view's slow idle on a box, near enough
+        for i, where in enumerate(self._life.at(t)):
+            self._home.sitter_visible(i, False)  # these are the critters now
+            if where is not None:
+                x, y, right, flying = where
+                hop = int(t / _FRAME_S) % 2
+                self._place(i, x, y, self._life_frames[i] + (hop if flying else sit), right)
 
     def shot(self, name, now):
         """Start drawing a finale shot; None goes back to just the parade."""
@@ -152,14 +192,29 @@ class FinaleView:
     def update(self, now):
         t = now - self._shot_at
         shot = self._shot
-        self._batteries.hidden = True
-        for grid in self._grids:
-            grid.hidden = True
-            grid.flip_x = False
+        # Nothing is hidden and shown again in one frame: the display refreshes
+        # in the background, and catching that (or a facing flipped back and
+        # forth) flickered the critters (Chris's playtest 2026-12-10) -- and
+        # showing a grid redraws all of it. Each frame says what's drawn, and
+        # only what isn't goes, after.
+        placed = self._placed
+        for i in range(len(placed)):
+            placed[i] = False
+        self._batteries_up = False
+        self._draw(shot, t, now)
+        for i, grid in enumerate(self._grids):
+            if not placed[i] and not grid.hidden:
+                grid.hidden = True
+        if self._batteries.hidden == self._batteries_up:
+            self._batteries.hidden = not self._batteries_up
+
+    def _draw(self, shot, t, now):
         step = int(now / _FRAME_S) % 2
         if shot is None or shot == finale.ALL_HOME:
             if shot is None and self._walking:
                 self._draw_parade(now, step)
+            elif shot is None and self._life is not None:
+                self._draw_life(now)
         elif shot == finale.BURST:
             self._draw_burst(t, step)
         elif shot == finale.CHAOS:
@@ -176,11 +231,19 @@ class FinaleView:
     # ------------------------------------------------------------------ #
 
     def _place(self, i, x, y, frame, right=False):
+        """Draw critter i this frame, setting only what's changed."""
         grid = self._grids[i]
-        grid.x, grid.y = x, y
-        grid[0] = frame
-        grid.flip_x = right  # the sprites face left
-        grid.hidden = False
+        self._placed[i] = True
+        if grid.x != x:
+            grid.x = x
+        if grid.y != y:
+            grid.y = y
+        if grid[0] != frame:
+            grid[0] = frame
+        if grid.flip_x != right:
+            grid.flip_x = right  # the sprites face left
+        if grid.hidden:
+            grid.hidden = False
 
     def _home_spot(self, species):
         """Where this critter sits on its box, or None if it has no box showing."""
@@ -259,7 +322,7 @@ class FinaleView:
             self._place(i, x, y, frame + (step if i == stacked - 1 else 0))
         if shot == finale.STOW:
             return  # on their way to your hand: scene_view's toss
-        self._batteries.hidden = False
+        self._batteries_up = True
         if shot == finale.GRAB:
             u = _ease(t / _GRAB_S)
         else:

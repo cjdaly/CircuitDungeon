@@ -174,6 +174,55 @@ class TestNoJumps(unittest.TestCase):
         self.assertTrue(view._toss_layer.hidden)
         self.assertFalse(view._held_layer.hidden)
 
+    def _record_writes(self):
+        """Every hidden / flip_x write to the critter grids, (grid, name, value)."""
+        writes = []
+        for grid in self._grids():
+            base = type(grid)
+
+            class Recording(base):
+                def __setattr__(self, name, value, _base=base):
+                    if name in ("hidden", "flip_x"):
+                        writes.append((id(self), name, value))
+                    _base.__setattr__(self, name, value)
+
+            grid.__class__ = Recording
+        return writes
+
+    def _assert_steady(self, seconds):
+        """Frame by frame: a critter drawn before and after a frame was never
+        hidden in it, nor turned and turned back (the board's flicker,
+        Chris's playtest 2026-12-10)."""
+        writes = self._record_writes()
+        for _ in range(int(seconds / _FRAME_S)):
+            del writes[:]
+            self.now += _FRAME_S
+            self.view.update(self.now)
+            for grid in self._grids():
+                mine = [(name, value) for g, name, value in writes if g == id(grid)]
+                if not grid.hidden:
+                    self.assertNotIn(("hidden", True), mine)
+                self.assertLessEqual(sum(1 for name, _ in mine if name == "flip_x"), 1)
+
+    def test_the_parade_does_not_flicker(self):
+        from rooms import RIGHT
+
+        self._show(RIGHT)
+        self._assert_steady(5.0)
+
+    def test_the_critters_at_home_do_not_flicker(self):
+        from story import Scene
+
+        crew = self.parade
+        life = (crew, (crew[1][0],), 7, ("left", "right", "up"))
+        boxes = tuple((species, self.story.BOX_HOME, sprite) for species, sprite in crew)
+        self.view.show(Scene(boxes=boxes, home_life=life), self.now)
+        self._assert_steady(20.0)
+        shown = sum(1 for grid in self._grids() if not grid.hidden)
+        self.assertIn(shown, (3, 4))  # one or two out
+        sitters = self.view._home._sitters
+        self.assertTrue(all(sitter.group.hidden for sitter in sitters))  # these are them now
+
     def test_a_tap_after_does_not_send_them_back_to_their_spots(self):
         from rooms import RIGHT
 

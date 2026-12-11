@@ -215,7 +215,9 @@ class HomeView:
 
     def sitter_visible(self, slot, visible):
         """Show or hide the critter sitting on a present (the finale's hops)."""
-        self._sitters[slot].group.hidden = not visible
+        group = self._sitters[slot].group
+        if group.hidden == visible:  # only on a change: no flicker (finale_view.update)
+            group.hidden = not visible
 
     def come_home(self, species, edge, now):
         """The critter you just brought home comes in by `edge`, hops about the

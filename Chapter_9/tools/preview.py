@@ -304,6 +304,12 @@ def postgame_scenes(art="drawn", prefix="p"):
     s.jump("Living Room")
     s.tap(show_messages=True)
     yield prefix + "06_scoreboard_at_tree", s.at(0.3)
+    # Back at the tree after wandering (cd-342.74): one or two out, the rest
+    # hopping box to box.
+    s.skip()
+    s.go(RIGHT, LEFT)
+    for name, t in (("in", 0.3), ("hop", 0.8), ("later", 2.6), ("more", 3.0)):
+        yield "{}07_home_life_{}".format(prefix, name), s.at(t)
     # A critter wandering through, forced (it's a 1 in 6 roll).
     s.skip()
     room = next(r for r in ("Kitchen", "Hallway", "Basement")

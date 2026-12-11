@@ -66,11 +66,16 @@ class Scene:
     treat: ...opened just now, and this (scene_art name) popped out of it
     visitor: a critter wandering through (post-game): (sprite id, edge in, edge
         out). The same tuple until you leave, so a tap doesn't replay its walk.
+    home_life: the critters at home after the ending, back in the Living Room
+        (post-game, cd-342.74): (crew, away, seed, doors) -- crew ((species,
+        sprite id), ...) in boxes order, away the species out looking for
+        treats, seed an int for home_life.Life's picks, doors the room's exits.
+        The same tuple until you leave, like visitor.
     """
 
     def __init__(self, spot=None, critter=None, pose=None, lure=None, follower=None,
                  held=None, boxes=None, lure_at=None, parade=None, follower_from=None,
-                 homecoming=None, present=None, treat=None, visitor=None):
+                 homecoming=None, present=None, treat=None, visitor=None, home_life=None):
         self.spot = spot
         self.critter = critter
         self.pose = pose
@@ -85,6 +90,7 @@ class Scene:
         self.present = present
         self.treat = treat
         self.visitor = visitor
+        self.home_life = home_life
 
 
 class Escape:

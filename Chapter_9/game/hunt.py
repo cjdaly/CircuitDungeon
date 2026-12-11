@@ -98,6 +98,7 @@ class Hunt:
         self._scoring = None  # the scoreboard's up after these messages: the treat just got, or ""
         self._cameo = None  # (sprite, edge in, edge out): who's wandering through
         self._cameo_critter = None  # ...and the last one to, not picked twice running
+        self._home_life = None  # story.Scene.home_life, back at the tree after the ending
         self._postgame_now = False  # review switch: start() goes straight there
 
     def start(self):
@@ -441,7 +442,10 @@ class Hunt:
         """Walked into `room` after the ending: now and then a critter wanders through."""
         import postgame
 
-        self._opened = self._cameo = None
+        self._opened = self._cameo = self._home_life = None
+        if room == HOME:
+            self._home_life = self._at_home()
+            return []
         if room in self.presents.hidden:
             return []
         pick = postgame.pick_cameo(self._world, room, self._came_by,
@@ -453,6 +457,18 @@ class Hunt:
         self._cameo_critter = critter
         self._cameo = (critter.sprite, way_in, way_out)
         return [postgame.looking_for(critter.species, critter.name, self._rng)]
+
+    def _at_home(self):
+        """Back at the tree after the ending (cd-342.74): one or two of them out
+        looking for treats, and a seed for the rest's hopping about (home_life)."""
+        crew = tuple((species, sprite) for species, _state, sprite in self._boxes())
+        species = [s for s, _sprite in crew]
+        away = []
+        for _ in range(1 if self._rng.random() < 0.5 else 2):
+            if len(species) > 2:
+                away.append(species.pop(int(self._rng.random() * len(species)) % len(species)))
+        doors = tuple(self._world.get(HOME).exits)
+        return crew, tuple(away), int(self._rng.random() * 0x7FFFFFFF), doors
 
     def _tapped_postgame(self, room):
         """Open the present here: what was in it, then the scoreboard (cd-342.59).
@@ -473,7 +489,8 @@ class Hunt:
         return [postgame.KEEP_EXPLORING]
 
     def _postgame_scene(self, room, boxes):
-        scene = Scene(boxes=boxes, visitor=self._cameo)
+        scene = Scene(boxes=boxes, visitor=self._cameo,
+                      home_life=self._home_life if room == HOME else None)
         if self._opened is not None:
             scene.present, scene.treat = self._opened
         else:

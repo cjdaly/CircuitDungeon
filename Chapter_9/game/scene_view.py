@@ -273,7 +273,7 @@ class SceneView:
         self._home.show(scene.boxes)
         if scene.homecoming is not None:
             self._home.come_home(scene.homecoming[0], scene.homecoming[1], now)
-        self._finale.show(scene.parade, scene.follower_from, now)
+        self._finale.show(scene.parade, scene.follower_from, now, scene.home_life)
         self._spot_layer.hidden = scene.spot is None
         if scene.spot is not None:
             self._spot[0] = self._tile_of[scene.spot]
