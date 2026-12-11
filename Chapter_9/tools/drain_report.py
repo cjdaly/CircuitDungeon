@@ -20,6 +20,8 @@ and by how much (the peak move from rest, m/s^2): a lot of wakes barely over
 power.WAKE_SHIFT means it's waking on bumps, not pickups. And free RAM, in KB
 after a garbage collect, as each record went and the least seen in its
 interval: a slide over a run's hours is a slow leak (each run starts at boot).
+Each boot says why it started (the reset button, power on, a software reset
+such as a deploy's, or a restart after a crash), and a crash, which error.
 """
 import argparse
 import os
@@ -27,7 +29,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game"))
-from drain_log import KIND_BOOT, records  # noqa: E402
+from drain_log import CRASHES, KIND_BOOT, KIND_CRASH, RESET_REASONS, RUN_REASONS, records  # noqa: E402
 
 # Rough 3.7 V LiPo curve, as Chapter_8/game/battery.py.
 _CURVE = ((4.20, 100), (4.00, 90), (3.85, 75), (3.70, 50), (3.55, 25),
@@ -99,6 +101,24 @@ def runs(recs):
     return out
 
 
+def _name(names, code):
+    return names[code] if 0 < code < len(names) else "?"
+
+
+def what_happened(kind, wakes, peak):
+    """A boot's why or a crash's error, in words; "" for a sample."""
+    if kind == KIND_BOOT:
+        if not wakes and not peak:
+            return "boot"  # before boots said why (2026-12-11)
+        reset, run = _name(RESET_REASONS, wakes), _name(RUN_REASONS, peak)
+        if run == "SUPERVISOR_RELOAD":
+            return "boot: restarted after a crash (last reset {})".format(reset)
+        return "boot: {}{}".format(reset, "" if run == "STARTUP" else " / " + run)
+    if kind == KIND_CRASH:
+        return "CRASH: {}".format(_name(CRASHES, wakes))
+    return ""
+
+
 def ram_summary(run):
     """One line on a run's free RAM: where it started and ended, the least,
     and the slide per day by a straight-line fit (a leak, if it keeps going)."""
@@ -132,7 +152,7 @@ def report(data, ratio, mah, device, csv_path=None):
         for first, last in stretches:
             batt_hours = (run[last][4] - run[first][4]) / 60
             drop = percent(volts[first]) - percent(volts[last])
-            wakes = sum(r[6] for r in run[first + 1:last + 1])
+            wakes = sum(r[6] for r in run[first + 1:last + 1] if r[0] != KIND_CRASH)
             print("   on battery, minute {} to {}: {:.1f} h, {:.2f} V -> {:.2f} V, ~{:.0f}% used,"
                   " {} wakes".format(run[first][4], run[last][4], batt_hours, volts[first],
                                      volts[last], drop, wakes))
@@ -143,13 +163,19 @@ def report(data, ratio, mah, device, csv_path=None):
         print("    min    volts   ~%   lit%  deep%  wakes  peak  freeK  lowK")
         for rec, v in zip(run, volts):
             kind, lit, deep, seq, minutes, raw, wakes, peak, free, low = rec
-            print("   {:5d}   {:.3f}  {:3.0f}   {:3d}   {:3d}   {:3d}  {:4.1f}  {:5}  {:4}{}".format(
-                minutes, v, percent(v), lit, deep, wakes, peak / 10, free or "-", low or "-",
-                "  boot" if kind == KIND_BOOT else ""))
-            rows.append((n, minutes, raw, round(v, 3), lit, deep, wakes, peak / 10, free, low))
+            note = what_happened(kind, wakes, peak)
+            if note:  # wakes and peak hold its reasons, not wakes
+                wakes_text, peak_text = "  -", "   -"
+            else:
+                wakes_text, peak_text = "{:3d}".format(wakes), "{:4.1f}".format(peak / 10)
+            print("   {:5d}   {:.3f}  {:3.0f}   {:3d}   {:3d}   {}  {}  {:5}  {:4}{}".format(
+                minutes, v, percent(v), lit, deep, wakes_text, peak_text, free or "-",
+                low or "-", "  " + note if note else ""))
+            rows.append((n, minutes, raw, round(v, 3), lit, deep, wakes, peak / 10, free, low,
+                         note))
     if csv_path:
         with open(csv_path, "w") as f:
-            f.write("run,minutes,raw,volts,lit_pct,deep_pct,wakes,peak,free_kb,low_kb\n")
+            f.write("run,minutes,raw,volts,lit_pct,deep_pct,wakes,peak,free_kb,low_kb,event\n")
             for row in rows:
                 f.write(",".join(str(x) for x in row) + "\n")
         print("\nwrote", csv_path)

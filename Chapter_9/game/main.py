@@ -88,10 +88,32 @@ def make_drain_log():
 
     log = DrainLog(
         microcontroller.nvm, hardware.BatteryAdc(), float(minutes) * 60, time.monotonic(),
-        free=_free_after_collect,
+        free=_free_after_collect, reasons=_why_started(),
     )
     print("drain log on: every {} min".format(minutes))
+    global _drain
+    _drain = log  # for the crash handler below
     return log
+
+
+def _why_started():
+    """(reset reason, run reason) names: why this run started, for the log."""
+    try:
+        import microcontroller
+        import supervisor
+
+        return (_last_name(microcontroller.cpu.reset_reason),
+                _last_name(supervisor.runtime.run_reason))
+    except Exception:  # noqa: BLE001 -- only the log's
+        return None, None
+
+
+def _last_name(value):
+    """'POWER_ON' from microcontroller.ResetReason.POWER_ON."""
+    return str(value).split(".")[-1]
+
+
+_drain = None  # the drain log, once made
 
 
 try:
@@ -101,6 +123,11 @@ except Exception as exc:  # noqa: BLE001 -- a gift must never sit at the REPL
     import traceback
 
     traceback.print_exception(exc)
+    if _drain is not None:  # off USB, this record is all that's left of it
+        try:
+            _drain.crashed(time.monotonic(), type(exc).__name__)
+        except Exception:  # noqa: BLE001 -- nothing may stop the restart
+            pass
     print("main: starting over in {} s".format(_RESTART_DELAY))
     time.sleep(_RESTART_DELAY)
     supervisor.reload()

@@ -9,7 +9,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "game"))
 
-from drain_log import KIND_BOOT, KIND_SAMPLE, SIZE, DrainLog, records  # noqa: E402
+from drain_log import (KIND_BOOT, KIND_CRASH, KIND_SAMPLE, SIZE, DrainLog,  # noqa: E402
+                       records)
 
 
 def _blank(slots=8):
@@ -95,6 +96,41 @@ class TestDrainLog(unittest.TestCase):
         log.tick(120.0, True, False)  # quietly does nothing
         self.assertEqual(log.writes, 0)
 
+    def test_a_boot_says_why_it_started(self):
+        nvm = _blank()
+        DrainLog(nvm, _Adc(), 60, 0.0, reasons=("RESET_PIN", "STARTUP"))
+        DrainLog(nvm, _Adc(), 60, 0.0, reasons=("SOFTWARE", "SUPERVISOR_RELOAD"))
+        DrainLog(nvm, _Adc(), 60, 0.0, reasons=("NEW_ONE", None))  # unknown: 0
+        import drain_log
+
+        whys = [(drain_log.RESET_REASONS[r[6]], drain_log.RUN_REASONS[r[7]])
+                for r in records(nvm)]
+        self.assertEqual(whys, [("RESET_PIN", "STARTUP"), ("SOFTWARE", "SUPERVISOR_RELOAD"),
+                                ("?", "?")])
+
+    def test_a_boot_why_does_not_count_as_wakes(self):
+        nvm = _blank()
+        log = DrainLog(nvm, _Adc(), 60, 0.0, reasons=("POWER_ON", "STARTUP"))
+        log.tick(60.0, False, True)
+        self.assertEqual(records(nvm)[1][6:8], (0, 0))
+
+    def test_a_crash_is_recorded_with_its_error_and_ram(self):
+        nvm = _blank()
+        log = DrainLog(nvm, _Adc(), 600, 0.0, free=lambda: 90 * 1024)
+        for i in range(1, 121):
+            log.tick(float(i), lit=True, asleep=False)
+        log.crashed(120.0, "MemoryError")
+        log2 = DrainLog(_blank(), _Adc(), 60, 0.0)
+        log2.crashed(5.0, "ZeroDivisionError")  # not listed: "other"
+        import drain_log
+
+        crash = records(nvm)[-1]
+        self.assertEqual(crash[0], KIND_CRASH)
+        self.assertEqual(crash[1], 100)  # lit through the interval so far
+        self.assertEqual(drain_log.CRASHES[crash[6]], "MemoryError")
+        self.assertEqual(crash[8], 90)
+        self.assertEqual(drain_log.CRASHES[records(log2._nvm)[-1][6]], "other")
+
     def test_free_ram_as_each_record_goes_and_the_least_in_between(self):
         nvm = _blank()
         frees = iter([140 * 1024 + 500])
@@ -173,6 +209,20 @@ class TestReport(unittest.TestCase):
     def test_a_slide_shows_as_a_trend(self):
         line = self.report.ram_summary(self._run([130, 128, 126, 124, 122]))  # 2 KB/hour
         self.assertIn("trend -48.0 KB/day", line)
+
+    def test_boots_and_crashes_in_words(self):
+        import drain_log
+
+        reset = drain_log.RESET_REASONS.index
+        run = drain_log.RUN_REASONS.index
+        what = self.report.what_happened
+        self.assertEqual(what(KIND_BOOT, reset("RESET_PIN"), run("STARTUP")), "boot: RESET_PIN")
+        self.assertEqual(what(KIND_BOOT, reset("SOFTWARE"), run("SUPERVISOR_RELOAD")),
+                         "boot: restarted after a crash (last reset SOFTWARE)")
+        self.assertEqual(what(KIND_BOOT, 0, 0), "boot")  # an older log's
+        self.assertEqual(what(KIND_CRASH, drain_log.CRASHES.index("MemoryError"), 0),
+                         "CRASH: MemoryError")
+        self.assertEqual(what(KIND_SAMPLE, 3, 12), "")
 
     def test_no_readings_says_so(self):
         run = [(KIND_BOOT, 0, 0, 0, 0, 40000, 0, 0, 0, 0)]

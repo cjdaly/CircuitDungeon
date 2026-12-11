@@ -15,7 +15,9 @@ Each record is 14 bytes, packed little-endian:
 
     magic   u8   0xD3, so blank flash (0xFF) and other data read as empty
                  (0xD1 was the first, 10-byte layout; 0xD2 the 12-byte one)
-    kind    u8   KIND_BOOT (first record after a reset) or KIND_SAMPLE
+    kind    u8   KIND_BOOT (first record after a reset), KIND_SAMPLE, or
+                 KIND_CRASH (the game failed; main.py restarts it, so a boot
+                 record follows)
     lit     u8   % of the interval the backlight was on
     deep    u8   % of the interval spent in deep idle (power.py)
     seq     u16  ever-increasing record number, so the ring's newest is findable
@@ -26,6 +28,10 @@ Each record is 14 bytes, packed little-endian:
     wakes   u8   motion wakes from deep idle during the interval
     peak    u8   the biggest of those wakes' moves from rest, x10 (m/s^2),
                  so false wakes (just over power.WAKE_SHIFT) stand out
+                 (In a boot record, wakes and peak say why it started:
+                 RESET_REASONS and RUN_REASONS codes -- a reset button, power
+                 on, a software reset, a restart after a crash. In a crash
+                 record, wakes is the error's CRASHES code. 2026-12-11.)
     free    u8   free RAM in KB after a gc.collect, as the record's written
                  (0 = not measured, as at boot, before the game has loaded):
                  over days, a slow leak shows as a slide
@@ -49,6 +55,28 @@ LAYOUT = 0xD3
 _TAIL = 4
 KIND_BOOT = 0
 KIND_SAMPLE = 1
+KIND_CRASH = 2
+
+# Codes for a boot record's reasons (index = code; 0 = not known), by the
+# names CircuitPython gives: microcontroller.cpu.reset_reason (the last hard
+# reset: it stays through a reload) and supervisor.runtime.run_reason (why the
+# code started: SUPERVISOR_RELOAD is main.py restarting after a crash).
+RESET_REASONS = ("?", "POWER_ON", "BROWNOUT", "SOFTWARE", "DEEP_SLEEP_ALARM", "RESET_PIN",
+                 "WATCHDOG", "UNKNOWN", "RESCUE_DEBUG")
+RUN_REASONS = ("?", "STARTUP", "AUTO_RELOAD", "SUPERVISOR_RELOAD", "REPL_RELOAD")
+# ...and a crash record's error.
+CRASHES = ("?", "MemoryError", "OSError", "RuntimeError", "ValueError", "TypeError",
+           "AttributeError", "IndexError", "KeyError", "other")
+
+
+def code_of(name, names):
+    """`name`'s code in `names` (RESET_REASONS, ...): 0 if None, the last if unlisted
+    (CRASHES' "other"), else 0."""
+    if name is None:
+        return 0
+    if name in names:
+        return names.index(name)
+    return len(names) - 1 if names is CRASHES else 0
 _FORMAT = "<BBBBHHHBBBB"
 SIZE = 14
 
@@ -79,7 +107,9 @@ class DrainLog:
     each of the game's own gc.collect()s. `free`, if given, is a callable
     giving free RAM in bytes after a collect, measured as each record goes."""
 
-    def __init__(self, nvm, read_raw, interval, now, free=None):
+    def __init__(self, nvm, read_raw, interval, now, free=None, reasons=(None, None)):
+        """`reasons`: (reset reason, run reason) names, as CircuitPython gives
+        them (RESET_REASONS, RUN_REASONS), for the boot record."""
         self._nvm = nvm
         self._read_raw = read_raw
         self._free = free
@@ -104,7 +134,10 @@ class DrainLog:
             self._slot, self._seq = 0, 0
         else:
             self._slot, self._seq = (newest[0] + 1) % self._slots, newest[1] + 1
+        self._wakes = code_of(reasons[0], RESET_REASONS)  # the boot record's why
+        self._peak = code_of(reasons[1], RUN_REASONS) / 10  # (_write packs peak x10)
         self._write(KIND_BOOT, now, 100, 0)
+        self._wakes, self._peak = 0, 0.0
         self._next = now + interval
 
     def tick(self, now, lit, asleep):
@@ -140,6 +173,15 @@ class DrainLog:
         """Free RAM (bytes) just after a gc.collect(): the interval's least is kept."""
         if self._low is None or free < self._low:
             self._low = free
+
+    def crashed(self, now, error):
+        """The game failed with `error` (its type's name): a crash record, with
+        the interval so far and free RAM now. main.py restarts it after."""
+        if self.failed is not None:
+            return
+        total = self._total or 1.0
+        self._wakes, self._peak = code_of(error, CRASHES), 0.0
+        self._write(KIND_CRASH, now, self._lit * 100 / total, self._deep * 100 / total)
 
     def woke(self, shift):
         self._wakes += 1
