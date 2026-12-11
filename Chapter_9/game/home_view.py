@@ -101,7 +101,13 @@ _GLYPHS = ("speed", "wiggle")  # the comic glyphs the escape uses (comic.glyph_s
 
 
 class _Grid:
-    """One tile of a sheet in its own scaled Group, so it can be moved and swapped."""
+    """One tile of a sheet in its own scaled Group, so it can be moved and swapped.
+
+    Only what changes is set, and a frame's drawing never hides a thing to
+    show it again: the display refreshes in the background, so catching that
+    flickered the escape's ZOOM! and runner (Chris's playtest 2026-12-11).
+    _draw_shot marks its grids undrawn (.drawn), places what it draws, then
+    hides the rest (_hide_undrawn)."""
 
     def __init__(self, parent, sheet, palette, tile, scale):
         self.group = displayio.Group(scale=scale)
@@ -110,15 +116,35 @@ class _Grid:
         self.group.append(self.grid)
         self.group.hidden = True
         parent.append(self.group)
+        self.drawn = False
 
     def place(self, x, y, tile=None):
-        self.group.x, self.group.y = x, y
-        if tile is not None:
+        group = self.group
+        if group.x != x:
+            group.x = x
+        if group.y != y:
+            group.y = y
+        if tile is not None and self.grid[0] != tile:
             self.grid[0] = tile
-        self.group.hidden = False
+        if group.hidden:
+            group.hidden = False
+        self.drawn = True
 
     def hide(self):
-        self.group.hidden = True
+        if not self.group.hidden:
+            self.group.hidden = True
+
+
+def _show(node, shown):
+    """Show or hide a group or label, writing only on a change."""
+    if node.hidden == shown:
+        node.hidden = not shown
+
+
+def _hide_undrawn(grids):
+    for grid in grids:
+        if not grid.drawn:
+            grid.hide()
 
 
 class HomeView:
@@ -254,8 +280,9 @@ class HomeView:
         t = now - self._shot_at
         step = int(now / (_FRAME_S * 2)) % 2  # a slow idle, critters at home
         for i, sitter in enumerate(self._sitters):
-            if not sitter.group.hidden:
-                sitter.grid[0] = self._sitter_frame[i] + step
+            frame = self._sitter_frame[i] + step
+            if not sitter.group.hidden and sitter.grid[0] != frame:
+                sitter.grid[0] = frame
         if self._homecoming is not None:
             self._draw_homecoming(now)
         if self._shot is not None:
@@ -300,39 +327,47 @@ class HomeView:
         shot = self._shot
         slot = self._escape_slot()
         close = shot in CLOSE_SHOTS and self._escape is not None
-        self._close.hidden = not close
-        self._wide.hidden = close
-        for grid in (self._runner, self._speed) + self._wiggles:
-            grid.hide()
-        self._title.hidden = False
+        _show(self._close, close)
+        _show(self._wide, not close)
+        extras = (self._runner, self._speed) + self._wiggles
+        for grid in extras:
+            grid.drawn = False
+        title = True  # the shot's words (shot() set them), but for ZOOM! till it dashes
         if slot is not None:
             x, y = SLOTS[slot]
             box = self._boxes[slot]
             if shot in (CALM, RATTLE):
-                box.place(x, y, self._tile_of["present"])
+                tile = self._tile_of["present"]
             elif shot == BOLT:
-                box.place(x, y, self._tile_of["present tipped"])
+                tile = self._tile_of["present tipped"]
             else:
-                box.place(x, y, self._normal_tile[slot])
+                tile = self._normal_tile[slot]
+            bx = x
             if shot == RATTLE:
-                box.group.x = x + (_ROCK_PX if int(t / _ROCK_STEP_S) % 2 else -_ROCK_PX)
+                bx = x + (_ROCK_PX if int(t / _ROCK_STEP_S) % 2 else -_ROCK_PX)
                 self._wiggles[0].place(x - 30, y)
                 self._wiggles[1].place(x + 30, y)
+            box.place(bx, y, tile)
             if shot == BOLT:
-                self._draw_bolt(t, x, y)
+                title = self._draw_bolt(t, x, y)
+        _hide_undrawn(extras)
+        _show(self._title, title)
         if close:
             self._draw_close(shot, t)
 
     def _draw_bolt(self, t, x, y):
+        """The critter bolting; returns whether ZOOM! shows (as it takes off)."""
         rx, ry, ux, uy, leg = bolt_at((x, y - 8), self._escape.direction, t)
-        self._title.hidden = leg != DASH  # ZOOM! as it takes off
         if leg == GONE:  # off the panel, or behind the tree
-            return
+            return False
         stride = int(t / 0.1) % 2 if leg != PAUSE else 0
-        self._runner.place(rx, ry, first_frame(self._escape.sprite) + stride)
-        self._runner.grid.flip_x = ux > 0  # the sprites face left
+        runner = self._runner
+        runner.place(rx, ry, first_frame(self._escape.sprite) + stride)
+        if runner.grid.flip_x != (ux > 0):
+            runner.grid.flip_x = ux > 0  # the sprites face left
         if leg == DASH:
             self._speed.place(int(rx - ux * _SPEED_GAP_PX), int(ry - uy * _SPEED_GAP_PX))
+        return leg == DASH
 
     def _draw_close(self, shot, t):
         escape = self._escape
@@ -343,7 +378,11 @@ class HomeView:
             box.grid.pixel_shader = palette
             lid.grid.pixel_shader = palette
         for grid in (box, lid, critter, big):
-            grid.hide()
+            grid.drawn = False
+        self._draw_close_parts(shot, t, frame, box, lid, critter, big)
+        _hide_undrawn((box, lid, critter, big))
+
+    def _draw_close_parts(self, shot, t, frame, box, lid, critter, big):
         if shot == CLOSEUP:
             if box.group.scale != _CLOSE:
                 box.group.scale = _CLOSE

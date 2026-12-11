@@ -223,6 +223,48 @@ class TestNoJumps(unittest.TestCase):
         sitters = self.view._home._sitters
         self.assertTrue(all(sitter.group.hidden for sitter in sitters))  # these are them now
 
+    def test_the_escape_does_not_flicker(self):
+        """Chris's playtest 2026-12-11: ZOOM! flickered, sometimes. Through every
+        shot of the escape, nothing that shows before and after a frame is
+        hidden in it (home_view)."""
+        import escape
+        from rooms import DOWN, LEFT, RIGHT, UP
+        from story import BOX_CLOSED, BOX_HOME, Escape, Scene
+
+        home = self.view._home
+        nodes = [g.group for g in home._boxes + home._sitters]
+        nodes += [g.group for g in (home._runner, home._speed, home._close_critter,
+                                    home._close_box, home._lid, home._big) + home._wiggles]
+        nodes += [home._title, home._close, home._wide]
+        writes = []
+        for node in nodes:
+            base = type(node)
+
+            class Recording(base):
+                def __setattr__(self, name, value, _base=base):
+                    if name == "hidden":
+                        writes.append((id(self), value))
+                    _base.__setattr__(self, name, value)
+
+            node.__class__ = Recording
+        crew = self.parade
+        for way in (UP, LEFT, RIGHT, DOWN):
+            species, sprite = crew[2]
+            boxes = tuple((s, BOX_CLOSED if s == species else BOX_HOME, p) for s, p in crew)
+            self.view.show(Scene(boxes=boxes), self.now)
+            self.view.set_escape(Escape(species, sprite, "Pip", way))
+            for beat in escape.cutscene():
+                self.view.shot(beat.shot, self.now)
+                for _ in range(int(beat.duration / _FRAME_S)):
+                    shown = [not node.hidden for node in nodes]
+                    del writes[:]
+                    self.now += _FRAME_S
+                    self.view.update(self.now)
+                    for node, was in zip(nodes, shown):
+                        if was and not node.hidden:
+                            with self.subTest(way=way, shot=beat.shot):
+                                self.assertNotIn((id(node), True), writes)
+
     def test_a_tap_after_does_not_send_them_back_to_their_spots(self):
         from rooms import RIGHT
 

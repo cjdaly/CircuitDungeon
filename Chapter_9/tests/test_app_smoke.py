@@ -68,9 +68,13 @@ class _TileGrid:
         self.width, self.height = width, height
         self.tile_width, self.tile_height = tile_width, tile_height
         self.flip_x = self.flip_y = False
+        self._tile = 0
 
     def __setitem__(self, position, tile):
-        pass
+        self._tile = tile
+
+    def __getitem__(self, position):  # as displayio's: the views read before they write
+        return self._tile
 
 
 class _Shape:
@@ -103,6 +107,7 @@ class _Font:
 class _Label:
     def __init__(self, font, **kw):
         self.text = ""
+        self.hidden = False  # as displayio's
         self.__dict__.update(kw)
         _labels.append(self)
 
