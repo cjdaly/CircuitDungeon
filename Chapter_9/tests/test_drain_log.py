@@ -210,6 +210,25 @@ class TestReport(unittest.TestCase):
         line = self.report.ram_summary(self._run([130, 128, 126, 124, 122]))  # 2 KB/hour
         self.assertIn("trend -48.0 KB/day", line)
 
+    def test_a_step_that_holds_is_not_a_trend(self):
+        # 2026-12-11, both boards: flat idle overnight, ~12 KB down on entering
+        # the endgame, then flat -- shown as a -7 KB/day "trend" before this.
+        line = self.report.ram_summary(self._run([141] * 20 + [128, 128, 129, 128]))
+        self.assertIn("trend +0.0 KB/day apart from 1 step (-13 KB at minute 1200), then holding",
+                      line)
+
+    def test_a_slide_after_a_step_still_shows(self):
+        line = self.report.ram_summary(self._run([141, 141, 141, 128, 128, 128, 126, 124, 122]))
+        self.assertIn("1 step", line)
+        self.assertIn("trend -", line)
+        self.assertNotIn("trend -0.", line)
+
+    def test_a_fast_slide_is_not_steps(self):
+        # 6 KB a reading never settles: a leak, not a step.
+        line = self.report.ram_summary(self._run([140, 134, 128, 122, 116, 110]))
+        self.assertNotIn("step", line)
+        self.assertIn("trend -144.0 KB/day", line)
+
     def test_boots_and_crashes_in_words(self):
         import drain_log
 

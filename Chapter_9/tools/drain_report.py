@@ -119,21 +119,60 @@ def what_happened(kind, wakes, peak):
     return ""
 
 
+STEP_KB = 5  # a jump between readings this big or more...
+SETTLE_KB, SETTLE_READINGS = 1, 2  # ...that then holds (the next 2 within 1 KB) is a step
+
+
+def ram_steps(points):
+    """Where free RAM jumped to a new level and stayed there -- the game
+    making something it keeps, such as the endgame's scenes (2026-12-11: both
+    boards ~12 KB down on entering it, then flat) -- as indexes into `points`
+    ((minute, KB) readings). A leak slides and never settles, so it isn't one."""
+    steps = []
+    for i in range(1, len(points)):
+        level = points[i][1]
+        after = points[i + 1:i + 1 + SETTLE_READINGS]
+        if (abs(level - points[i - 1][1]) >= STEP_KB and len(after) == SETTLE_READINGS
+                and all(abs(k - level) <= SETTLE_KB for _, k in after)):
+            steps.append(i)
+    return steps
+
+
+def _slope_between(points, steps):
+    """KB per minute by a straight-line fit within each stretch between steps,
+    pooled (each stretch around its own level, so the steps don't count)."""
+    cross = var = 0.0
+    bounds = [0] + steps + [len(points)]
+    for a, b in zip(bounds, bounds[1:]):
+        stretch = points[a:b]
+        if len(stretch) < 2:
+            continue
+        mx = sum(m for m, _ in stretch) / len(stretch)
+        my = sum(k for _, k in stretch) / len(stretch)
+        cross += sum((m - mx) * (k - my) for m, k in stretch)
+        var += sum((m - mx) ** 2 for m, _ in stretch)
+    return cross / var if var else 0.0
+
+
 def ram_summary(run):
     """One line on a run's free RAM: where it started and ended, the least,
-    and the slide per day by a straight-line fit (a leak, if it keeps going)."""
+    the slide per day by a straight-line fit (a leak, if it keeps going) -- and
+    any steps, kept out of the slide."""
     points = [(r[4], r[8]) for r in run if r[8]]
     lows = [r[9] for r in run if r[9]]
     if len(points) < 2:
         return "RAM: not enough readings yet"
-    n = len(points)
-    mx = sum(m for m, _ in points) / n
-    my = sum(k for _, k in points) / n
-    var = sum((m - mx) ** 2 for m, _ in points)
-    slope = sum((m - mx) * (k - my) for m, k in points) / var if var else 0.0
-    return "RAM: {} KB free at minute {}, {} KB at minute {}; least {} KB; trend {:+.1f} KB/day".format(
+    steps = ram_steps(points)
+    per_day = _slope_between(points, steps) * 60 * 24
+    line = "RAM: {} KB free at minute {}, {} KB at minute {}; least {} KB; trend {:+.1f} KB/day".format(
         points[0][1], points[0][0], points[-1][1], points[-1][0], min(lows or [0]),
-        slope * 60 * 24)
+        0.0 if abs(per_day) < 0.05 else per_day)  # no "-0.0"
+    if steps:
+        line += " apart from {} step{} ({}), {}then holding".format(
+            len(steps), "" if len(steps) == 1 else "s",
+            ", ".join("{:+d} KB at minute {}".format(points[i][1] - points[i - 1][1], points[i][0])
+                      for i in steps), "" if len(steps) == 1 else "each ")
+    return line
 
 
 def report(data, ratio, mah, device, csv_path=None):
