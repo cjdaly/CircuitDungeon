@@ -13,9 +13,6 @@ to `ws-10`, each one with its owner's name on a gift tag when it starts up.
      alt="The title screen, CHRISTMAS CRITTERS, with the hanger loop above">
 </p>
 
-<!-- More tree photos to come, e.g. a close-up on a tree with the title screen
-     showing (cd-342.64). -->
-
 On the tree, resting in its ornament scene; and the title screen up close.
 
 ## The game
@@ -111,3 +108,20 @@ model redrew using these sprites as its reference for shape and colour.
 The comic fonts are **Luckiest Guy** (Apache 2.0) for titles and room names and
 **Bangers** (SIL OFL) for captions, as subset bitmap fonts with their licenses
 in [`game/fonts/`](game/fonts/).
+
+## Out on the trees
+
+<p>
+<img src="pics/birch-title-screen.jpg" width="49%"
+     alt="The ornament hanging on a birch trunk wrapped in colored lights, showing the title screen: CHRISTMAS CRITTERS, TAP TO START">
+<img src="pics/birch-ornament-scene-park.jpg" width="49%"
+     alt="The same birch at night from further back, the ornament showing its Christmas tree scene, with a big wooden candy cane beside it">
+</p>
+<p>
+<img src="pics/fir-ornament-scene-with-baubles.jpg" width="49%"
+     alt="An ornament glowing among the baubles and white lights of a Christmas tree">
+<img src="pics/fir-ornament-scene-closeup.jpg" width="49%"
+     alt="Closer in on the same tree: the ornament scene, a lit tree in the snow under a full moon">
+</p>
+
+On a birch in the park, and among the baubles on a Christmas tree.
