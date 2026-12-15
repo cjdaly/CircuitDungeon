@@ -3,8 +3,8 @@
 A Christmas tree ornament with a little game inside. It's built on the
 [Waveshare RP2350-Touch-LCD-1.28](https://www.waveshare.com/rp2350-touch-lcd-1.28.htm),
 a round 240x240 touch screen with a motion sensor, in a 3D-printed backplate
-with a battery and a hanger loop. Ten were made as Christmas 2026 gifts, `ws-01`
-to `ws-10`, each one with its owner's name on a gift tag when it starts up.
+with a battery and a hanger loop. Twelve were made as Christmas 2026 gifts, `ws-01`
+to `ws-12`, each one with its owner's name on a gift tag when it starts up.
 
 <p>
 <img src="pics/tree-ornament-scene.jpg" width="49%"

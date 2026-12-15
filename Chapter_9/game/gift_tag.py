@@ -11,8 +11,9 @@ repeated, the rest is vectorio shapes and two fonts' labels. The look -- paper,
 ribbon and tag colours -- moves on to the next one at every reset: main.py
 keeps a turn counter in the last byte of microcontroller.nvm (next_turn; the
 drain log's 12-byte records stop 4 bytes short of the end). Each board starts
-the cycle at its own number (settings.toml DEVICE_ID, ws-01 .. ws-10), so
-boards reset side by side still differ; a board without one starts by name.
+the cycle at its own number (the digits at the end of settings.toml
+DEVICE_ID), so boards reset side by side still differ; a board without one
+starts by name.
 """
 
 SHOW_S = 10.0  # from when it goes up, while the rest of the game loads
@@ -48,8 +49,8 @@ _TAG_RED = (_RED, _GOLD, _GOLD, _WHITE)
 _TAG_GREEN = (_GREEN, _GOLD, _GOLD, _WHITE)
 _TAG_GOLD = (_GOLD, _RED, _DARK_RED, _RED)
 
-# The looks: (paper index, ribbon, tag), picked so nothing clashes. Ten, one per
-# gift board ws-01 .. ws-10, ordered so neighbouring boards differ.
+# The looks: (paper index, ribbon, tag), picked so nothing clashes, and ordered
+# so boards with neighbouring numbers differ. Numbers past the last look wrap.
 STYLES = (
     (0, _RIBBON_GREEN, _TAG_KRAFT),
     (1, _RIBBON_RED, _TAG_WHITE_RED),
