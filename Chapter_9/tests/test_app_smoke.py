@@ -160,9 +160,30 @@ def tearDownModule():
 class _Display:
     root_group = None
 
+    def refresh(self, **_):
+        self.__dict__.setdefault("refreshed", []).append(self.root_group)
+        return True
+
 
 class _Backlight:
     value = True
+
+
+class _WatchedBacklight:
+    """Starts off, as main.py leaves it; notes what had been drawn when it came on."""
+
+    def __init__(self, display):
+        self._display, self._value, self.lit_after = display, False, None
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, on):
+        if on and self.lit_after is None:
+            self.lit_after = list(getattr(self._display, "refreshed", []))
+        self._value = on
 
 
 class _Clock:
@@ -222,12 +243,14 @@ class _Run:
     """Runs app.run() for `seconds` of fake time and records what's on screen."""
 
     def __init__(self, windows=(), jerk=0.0, seconds=5.0, imu=None, bus_recovery=None,
-                 title=False):
+                 title=False, watch_backlight=False):
         _labels.clear()
         import app  # after stubs are in place
 
         self.clock = _Clock()
-        self.display, self.backlight = _Display(), _Backlight()
+        self.display = _Display()
+        self.backlight = (_WatchedBacklight(self.display) if watch_backlight
+                          else _Backlight())
         self.imu = imu if imu is not None else _Imu(jerk)
         self.groups = []  # root_group at the end of each tick
 
@@ -796,6 +819,20 @@ class TestGiftTag(unittest.TestCase):
         os.environ.pop("PLAYER", None)
         run = _Run(seconds=1.0, title=True)
         self.assertIn(_title_mark(), self._texts(run.groups[0]))
+
+    def test_the_light_comes_on_only_once_the_tag_is_drawn(self):
+        # A reset leaves the old picture in the panel: it must never be lit.
+        run = _Run(seconds=1.0, title=True, watch_backlight=True)
+        drawn = run.backlight.lit_after
+        self.assertTrue(drawn, "backlight on before anything was drawn")
+        self.assertIn("TEST1", self._texts(drawn[-1]))
+
+    def test_without_a_tag_the_light_waits_for_the_title(self):
+        os.environ.pop("PLAYER", None)
+        run = _Run(seconds=1.0, title=True, watch_backlight=True)
+        drawn = run.backlight.lit_after
+        self.assertTrue(drawn, "backlight on before anything was drawn")
+        self.assertIn(_title_mark(), self._texts(drawn[-1]))
 
 
 if __name__ == "__main__":

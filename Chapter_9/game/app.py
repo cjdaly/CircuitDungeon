@@ -95,7 +95,12 @@ class Game:
         self._settings = Settings()
         self._tlog = self._touch_log()
         # The gift tag goes up first, so it's on screen while the rest loads.
+        # The backlight stays off until a first screen is drawn: the panel still
+        # holds whatever it showed before the reset (hardware.init_display).
         tag = self._gift_tag(self._settings, width, height, tag_turn) if title else None
+        if tag is not None:
+            display.refresh()
+            backlight.value = True
         nav = NavView(width, height)
         self._screen = self._screens(nav, tag, title, width, height)
         self._stats = _LoopStats(clock())
@@ -109,6 +114,7 @@ class Game:
         self._next_gc = clock() + _GC_INTERVAL
         display.root_group = self._screen.group
         self._screen.enter(clock())
+        display.refresh()  # before reset() turns the backlight on, if the tag didn't
         self._power.reset(self._mode)
         self._ready(nav, tag, tag_turn)
 

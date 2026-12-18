@@ -30,8 +30,13 @@ _TOUCH_ADDRESS = 0x15
 _TOUCH_RESET_PIN = board.GP22
 
 
-def init_display():
-    """Backlight on, SPI display bus up, GC9A01A driver attached.
+def init_display(lit=True):
+    """Backlight on (or off, lit=False), SPI display bus up, GC9A01A driver attached.
+
+    The panel keeps its last picture through a reset (only the RP2350 resets),
+    so a backlight switched on before the first frame is drawn shows what was on
+    screen before the reset. main.py passes lit=False and the game turns it on
+    once its first screen is drawn (app.Game).
 
     release_displays() must run BEFORE touching LCD_CLK/LCD_DIN: CircuitPython
     auto-configures this board's built-in status display on every boot (for
@@ -45,7 +50,7 @@ def init_display():
     displayio.release_displays()
 
     backlight = digitalio.DigitalInOut(board.LCD_BL)
-    backlight.switch_to_output(value=True)
+    backlight.switch_to_output(value=lit)
 
     spi = busio.SPI(clock=board.LCD_CLK, MOSI=board.LCD_DIN)  # write-only, no MISO
     bus = FourWire(

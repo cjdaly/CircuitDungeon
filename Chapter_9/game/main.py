@@ -44,7 +44,7 @@ def start_bus():
 
 
 def main():
-    display, backlight = hardware.init_display()
+    display, backlight = hardware.init_display(lit=False)  # lit by Game, once drawn
     i2c, imu = start_bus()
     touch = hardware.init_touch(i2c)
     gestures = imu_gestures.ImuGestures(imu)
