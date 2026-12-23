@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Program one Ch9 unit with the golden setup, then check it -- cd-342.32.
 
-    python3 Chapter_9/tools/provision.py --id ws-10 --battery-product gift-350 \\
+    /usr/bin/python3 Chapter_9/tools/provision.py --id ws-10 --battery-product gift-350 \\
         --battery-mah 350 --player Test10 [--art-set drawn]
 
 Needs pyserial. Plug in ONE unit to program (other CircuitPython boards on USB
@@ -27,9 +27,12 @@ comes up in safe mode -- a reset after using the hardware has hard-faulted on
 CircuitPython 11 beta.0, cd-342.62 -- it says so and resets once more. The fingerprint (chip IDs on the I2C bus, flash size,
 the RP2350's unique ID, firmware) is saved to Chapter_9/units/<id>.json so
 the units can be compared.
+
+Drives are found by name (tools/drives.py), so it should run on Windows too
+(py Chapter_9\\tools\\provision.py ..., --port COM5), but it has only been
+run on a Mac (cd-342.81). Only macOS needs the drive unmounted before a reset.
 """
 import argparse
-import glob
 import json
 import os
 import shutil
@@ -38,6 +41,10 @@ import sys
 import time
 import urllib.request
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deploy  # noqa: E402
+import drives  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CH9 = os.path.dirname(HERE)
@@ -98,7 +105,13 @@ def fetch(url, dest):
 
 
 def volumes():
-    return set(glob.glob("/Volumes/CIRCUITPY*"))
+    return set(drives.find("CIRCUITPY"))
+
+
+def bootloader():
+    """The RP2350 bootloader drive, or None."""
+    found = drives.find("RP2350")
+    return found[0] if found else None
 
 
 def wait_for(what, check, timeout=60):
@@ -159,7 +172,10 @@ def port_of(uid):
 
 
 def unmount(uid):
-    """Unmount the board's drive if macOS has it mounted (found by its UID)."""
+    """Unmount the board's drive if macOS has it mounted (found by its UID).
+    Only macOS: Windows and Linux take a reset with the drive in use."""
+    if sys.platform != "darwin":
+        return
     for volume in volumes():
         try:
             with open(os.path.join(volume, "boot_out.txt")) as f:
@@ -276,9 +292,9 @@ def main():
         for v in list(vols_before):  # its drive goes away and comes back
             if not os.path.exists(v):
                 vols_before.discard(v)
-    boot = wait_for("the RP2350 bootloader drive", lambda: os.path.isdir("/Volumes/RP2350"), 30)
+    boot = wait_for("the RP2350 bootloader drive", bootloader, 30)
     vols_before = volumes()
-    shutil.copy(uf2, "/Volumes/RP2350/")
+    shutil.copy(uf2, boot)
     volume = wait_for("a new CIRCUITPY drive",
                       lambda: next(iter(volumes() - vols_before), None), 90)
     wait_for("boot_out.txt", lambda: os.path.exists(os.path.join(volume, "boot_out.txt")))
@@ -316,27 +332,16 @@ def main():
         if os.path.exists(os.path.join(volume, stray)):
             os.remove(os.path.join(volume, stray))
             print("removed", stray)
-    subprocess.run([os.path.join(HERE, "deploy.sh"), "--no-eject", "--art-set", args.art_set,
-                    volume], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run(["sync"], check=True)
-    diff = subprocess.run(
-        ["diff", "-rq", "--exclude", "lib", "--exclude", "sd", "--exclude", "boot_out.txt",
-         "--exclude", "settings.toml", "--exclude", ".*", "--exclude", "__pycache__",
-         "--exclude", "rooms", os.path.join(CH9, "game"), volume], capture_output=True, text=True)
-    if diff.returncode:
-        sys.exit("game files differ from the repo:\n" + diff.stdout)
-    import tempfile
-
-    import art_set
-
-    with tempfile.TemporaryDirectory() as tmp:
-        art_set.compose(args.art_set, os.path.join(tmp, "rooms"))
-        diff = subprocess.run(["diff", "-rq", "--exclude", ".*", os.path.join(tmp, "rooms"),
-                               os.path.join(volume, "art", "rooms")], capture_output=True, text=True)
-    if diff.returncode:
-        sys.exit("room art differs from art set {}:\n{}".format(args.art_set, diff.stdout))
+    subprocess.run([sys.executable, os.path.join(HERE, "deploy.py"), "--no-eject",
+                    "--art-set", args.art_set, volume], check=True, stdout=subprocess.DEVNULL)
+    if sys.platform != "win32":
+        subprocess.run(["sync"], check=True)
+    problems = deploy.check(volume, args.art_set)
+    if problems:
+        sys.exit("the board's files differ from the repo:\n" + "\n".join(problems))
     print("game files identical to the repo; room art is set " + args.art_set)
-    subprocess.run(["diskutil", "eject", volume], check=True, stdout=subprocess.DEVNULL)
+    if sys.platform == "darwin":
+        subprocess.run(["diskutil", "eject", volume], check=True, stdout=subprocess.DEVNULL)
 
     step("fingerprint + clear the drain log")
     wait_for("its serial port", lambda: port_of(uid), 30)

@@ -72,7 +72,7 @@ loop of wire. Then one command puts the game on it. Step by step, with photos:
 |---|---|
 | [`doc/USER-GUIDE.md`](doc/USER-GUIDE.md) | for whoever gets an ornament |
 | [`doc/ASSEMBLY.md`](doc/ASSEMBLY.md) | building one |
-| [`doc/DEPLOY.md`](doc/DEPLOY.md) | putting the game on a board by hand, review switches, serial output |
+| [`doc/DEPLOY.md`](doc/DEPLOY.md) | putting the game on a board from a Mac or Windows, updating one, review switches, serial output |
 | [`doc/ARCHITECTURE.md`](doc/ARCHITECTURE.md) | how the code fits together; the board's limits |
 | [`doc/STORY.md`](doc/STORY.md), [`doc/EPISODES.md`](doc/EPISODES.md) | the story, the episodes, map gating and clues |
 | [`doc/STYLE.md`](doc/STYLE.md), [`doc/CRITTERS.md`](doc/CRITTERS.md) | the look; the cast and their art |
@@ -82,7 +82,7 @@ loop of wire. Then one command puts the game on it. Step by step, with photos:
 ## Layout
 
 ```
-game/      what goes on the board (tools/deploy.sh copies it); mostly plain
+game/      what goes on the board (tools/deploy.py copies it); mostly plain
            Python modules, testable off the board
 art_sets/  the room art, one set per board (drawn, sdxl-repaint)
 cad/       backplate and button extenders: OpenSCAD sources, STLs, Bambu project
@@ -90,7 +90,8 @@ doc/       the guides and design docs above
 pics/      build and game photos (1200 px, metadata stripped)
 preview/   desktop renders of the game's screens (tools/preview.py)
 tests/     off-the-board tests: /usr/bin/python3 -m unittest discover -s Chapter_9/tests
-tools/     deploy.sh, provision.py + golden.json, preview.py, drain_report.py,
+tools/     deploy.py (Mac, Windows, Linux), provision.py + golden.json, preview.py,
+           drain_report.py,
            the art builders
 units/     each gift board's hardware fingerprint, written by provision.py
 ```

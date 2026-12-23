@@ -142,6 +142,11 @@ CircuitPython 11.0.0 with light sleep on, chosen for battery life
        --battery-product gift-350 --battery-mah 350 --player NAME [--art-set drawn]
    ```
 
+On Windows it's `py Chapter_9\tools\provision.py ...`, after `py -m pip install
+pyserial`. `--port` is then a `COM` port (`doc/DEPLOY.md`, Serial output). It
+finds the board's drives by name there too, but so far it has only been run on
+a Mac.
+
 It ends with `ws-NN is provisioned`, and saves the board's hardware fingerprint
 to `Chapter_9/units/ws-NN.json`. The ornament shows a gift tag with the player's
 name, then the title: the board's id bottom left, the game and CircuitPython

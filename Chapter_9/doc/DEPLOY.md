@@ -1,48 +1,197 @@
 # Chapter 9 — Deploying to the Waveshare RP2350-Touch-LCD-1.28
 
-How to get `Chapter_9/game/` onto the board and run it. It's the same board
-as Chapter 8, so **the one-time device setup is identical** — CircuitPython
-10.2.1 firmware, the `lib/` bundle libraries, the vendored `qmi8658c.py`, and
-the per-unit `settings.toml` (`DEVICE_ID`, battery info). Follow steps 1–4 of
-[`Chapter_8/doc/DEPLOY.md`](../../Chapter_8/doc/DEPLOY.md); a unit that's
-already running Chapter 8 needs nothing more. Ch9 needs `adafruit_bitmap_font`
-in `lib/` for its comic fonts (`game/fonts/`).
+How to get `Chapter_9/game/` onto the board and run it, from a Mac, Windows or
+Linux. **Updating an ornament from a Windows PC?** Go straight to
+[Updating a board from Windows](#updating-a-board-from-windows).
+
+## Where things are on each computer
+
+The docs and scripts here were written on a Mac. The same things elsewhere:
+
+| | Mac | Windows | Linux (Raspberry Pi) |
+|---|---|---|---|
+| the board's drive | `/Volumes/CIRCUITPY` | a drive letter, such as `D:\` (named CIRCUITPY in File Explorer). The drive *is* the board: there's no `D:\CIRCUITPY` folder | `/media/<you>/CIRCUITPY`, mounted by the desktop. Without a desktop, mount it yourself (below) |
+| the board in its bootloader | `/Volumes/RP2350` | another drive letter, named RP2350 | a drive named RP2350, mounted the same way |
+| the board's serial port | `/dev/cu.usbmodem...` | `COM3`, `COM5`, ... | `/dev/ttyACM0`; `/dev/serial/by-id/...RP2350...` keeps its name across resets |
+| Python | `python3` | `py` (or `python`) | `python3` |
+| paths in commands | `Chapter_9/tools/deploy.py` | `Chapter_9\tools\deploy.py` | as on a Mac |
+
+**Linux without a desktop** (a Pi over SSH, tried on arc-1 2026-12-23): nothing
+mounts the board, and `udisksctl mount` is refused over SSH. Find the drive with
+`lsblk -o NAME,LABEL`, then mount it so your user can write to it:
+`sudo mkdir -p /media/$USER/CIRCUITPY && sudo mount -o uid=$(id -u),gid=$(id -g) /dev/sda1 /media/$USER/CIRCUITPY`.
+`deploy.py` then finds it there. Unmount it (`sudo umount ...`) before resetting
+the board. Reading the serial port needs your user in the `dialout` group.
+
+The scripts in `tools/` that a deploy needs are plain Python with nothing to
+install: `deploy.py`, `art_set.py`, `drives.py`. They find the board's drive
+themselves on either computer. `deploy.sh` (Mac, Linux) and `deploy.cmd`
+(Windows) just run `deploy.py`.
+
+## One-time setup
+
+A gift unit has all of this already. It's set up once, by
+`tools/provision.py` (`doc/ASSEMBLY.md` §7), from `tools/golden.json`:
+
+- **CircuitPython** 11.0.0 (the UF2 link is in `golden.json`).
+- **Libraries** in the board's `lib/`, from the 10.x bundle named in
+  `golden.json` (the 10.x bundle works on 11): `adafruit_bitmap_font`,
+  `adafruit_display_text`, `adafruit_register` (folders) and
+  `adafruit_cst8xx.mpy`, `adafruit_gc9a01a.mpy`, `adafruit_ticks.mpy`. Plus the
+  motion sensor's driver, `Chapter_8/vendor/qmi8658c.py`, which isn't in the
+  bundle.
+- **`settings.toml`** on the board: `DEVICE_ID`, `PLAYER`, the battery, and
+  the settings in `golden.json`.
+
+By hand on a bare board (provisioning is the easy way): Chapter 8's
+[`doc/DEPLOY.md`](../../Chapter_8/doc/DEPLOY.md) steps 1–4 cover the same
+ground, with the libraries above instead of its list.
 
 ## Deploy
 
+Plug the board in as usual (not holding BOOT). Its drive appears. Then, from the
+top of the repo:
+
 ```
-Chapter_9/tools/deploy.sh                     # -> /Volumes/CIRCUITPY, ejects when done
-Chapter_9/tools/deploy.sh --no-eject          # skip the eject
-Chapter_9/tools/deploy.sh /Volumes/CIRCUITPY  # explicit target
-Chapter_9/tools/deploy.sh --art-set sdxl-repaint  # which room art (default: drawn)
-Chapter_9/tools/deploy.sh --mpy                # modules precompiled (needs mpy-cross, see below)
+python3 Chapter_9/tools/deploy.py               # Mac/Linux: finds the board's drive
+py Chapter_9\tools\deploy.py                    # Windows: the same
+py Chapter_9\tools\deploy.py D:\                # name the drive yourself
+python3 Chapter_9/tools/deploy.py --art-set sdxl-repaint   # change the room art
+python3 Chapter_9/tools/deploy.py --demo critter_demo      # a look-test instead of the game
+python3 Chapter_9/tools/deploy.py --mpy        # modules precompiled (needs mpy-cross, see below)
+python3 Chapter_9/tools/deploy.py --no-eject   # Mac: leave the drive mounted
 ```
 
-Same mechanism as Chapter 8's script (`boot.py` turns auto-reload off; the
-script ejects the drive to flush the FAT cache; then RESET / power-cycle to
-run). It rsyncs with `--delete`, so a previously deployed Chapter 8 demo or
-`main.py` is replaced — but `lib/` and `settings.toml` are never overwritten, so
-`DEVICE_ID` survives. The one thing a deploy adds to `settings.toml`, if the line
-is missing, is `CIRCUITPY_PYSTACK_SIZE = 4096`: a bigger Python stack, as a
-backstop for the game's deepest drawing calls (`cd-342.47.5`,
-`doc/ARCHITECTURE.md` §5). It costs about 2.5 KB of RAM and takes effect on the
-next reset; a line already there, at any value, is left alone. `--demo NAME` copies `game/NAME.py` over the device's `main.py` so a
-look-test runs instead of the game (e.g. `--demo critter_demo`, the animated
-critter browser, or `--demo overlay_demo`, every comic overlay in turn); the
-desktop `main.py` is untouched, and a plain re-deploy puts the game back. To go back to a Chapter 8 demo, run
-`Chapter_8/tools/deploy.sh`.
+`Chapter_9/tools/deploy.sh` with the same options still works on a Mac.
 
-`deploy.sh` warns (but doesn't fail) if anything's missing from `lib/`.
+Then **press RESET** on the board to run the new code. `game/boot.py` turns
+auto-reload off, so the board doesn't restart halfway through the copy. That's
+why it needs the reset. On a Mac the script ejects the drive first, because macOS
+holds writes back. On Windows, wait a few seconds after it finishes, then press
+RESET.
 
-Room art comes from `Chapter_9/art_sets/`, not `game/`: `--art-set` picks one
-set and only that set is copied, as `/art/rooms/` (see `art_sets/README.md`).
+What a deploy does:
+
+- **Copies the game:** the contents of `game/` go to the drive's root. A file
+  that's already the same isn't rewritten.
+- **Deletes what isn't in `game/`:** an old game module, a demo's `main.py`, a
+  `code.py`. The board ends up with exactly this game.
+- **Never touches the board's own files:** `lib/`, `settings.toml` (so
+  `DEVICE_ID` and `PLAYER` survive), `boot_out.txt`, `sd/`, and hidden or system
+  files.
+- **Room art:** one set from `Chapter_9/art_sets/`, as `/art/rooms/` (see
+  `art_sets/README.md`). By default it's the set the board already has (its
+  `art/rooms/SET.txt`), or `drawn` on a new board, so a deploy doesn't change a
+  board's look unless you ask with `--art-set`.
+- **Checks its work:** it reads the files back and stops with a list of any
+  that don't match.
+- **Warns about libraries:** it says so if anything's missing from `lib/`, but
+  doesn't install it.
+- **Adds one setting:** if the line is missing from `settings.toml`, it adds
+  `CIRCUITPY_PYSTACK_SIZE = 4096`. That's a bigger Python stack, as a backstop
+  for the game's deepest drawing calls (`cd-342.47.5`, `doc/ARCHITECTURE.md`
+  §5). It costs about 2.5 KB of RAM and takes effect on the next reset. A line
+  already there, at any value, is left alone.
+
+`--demo NAME` copies `game/NAME.py` over the board's `main.py` so a look-test
+runs instead of the game: `--demo critter_demo` is the animated critter browser,
+and `--demo overlay_demo` shows every comic overlay in turn. The repo's
+`main.py` is untouched, and a plain deploy puts the game back. To go back to a
+Chapter 8 demo, run `Chapter_8/tools/deploy.sh` (Mac only).
 
 `--mpy` puts the game modules on the board as `.mpy`, compiled by `mpy-cross`
-for the board's CircuitPython (`downloads/mpy-cross/`, gitignored; Adafruit's
-build from their download server). It refuses a version mismatch. Measured on
-ws-10 (2026-11-08, `cd-342.38`) it saves **no RAM** once the game is running,
-since the board keeps the bytecode in RAM either way, so plain `.py` stays the
-default.
+for the board's CircuitPython (set `MPY_CROSS`, or `downloads/mpy-cross/`,
+gitignored; Adafruit's build from their download server). It refuses a version
+mismatch. Measured on ws-10 (2026-11-08, `cd-342.38`) it saves **no RAM** once
+the game is running, since the board keeps the bytecode in RAM either way, so
+plain `.py` stays the default.
+
+## Updating a board from Windows
+
+For an ornament that's already set up and running an older version of the game
+(its title screen shows the version bottom right, such as `v1.0, cp11`). This
+puts the newest version on it and keeps its name, settings and room art.
+
+**You need:** a Windows 10 or 11 PC with [Python 3](https://www.python.org/downloads/)
+(3.8 or later; nothing else to install) and [git](https://git-scm.com/download/win),
+and a USB-C cable that carries data (some charging cables don't).
+
+1. **Get the code.** In a Command Prompt or PowerShell window:
+
+   ```
+   git clone https://github.com/cjdaly/CircuitDungeon.git
+   cd CircuitDungeon
+   ```
+
+   Already cloned? `cd` into it and run `git pull` instead.
+
+2. **Plug in the ornament** (not holding any button). A drive named
+   **CIRCUITPY** appears in File Explorer, with a letter such as `D:`.
+   Plug in only this one board.
+
+3. **Check what's on it** (optional): open `boot_out.txt` on the drive. The first
+   line says which CircuitPython it runs, such as
+   `Adafruit CircuitPython 11.0.0-beta.0 on 2026-11-24`. `settings.toml` (open it
+   with Notepad) has its `DEVICE_ID` and `PLAYER`. Close Notepad without changing
+   anything.
+
+4. **Update CircuitPython** if step 3 shows anything older than 11.0.0 (an
+   11.0.0 *beta*, or 10.x). **Do this for a beta board**: 11.0.0 is the
+   finished release that replaced it (`tools/golden.json`), and a test board
+   left on the beta started crashing into safe mode on every start, with a
+   dark screen, until it was updated (ws-2, 2026-12-23). Updating keeps every
+   file on the drive.
+   1. Download the UF2 file: its link is the `"url"` under `"firmware"` in
+      `Chapter_9\tools\golden.json`.
+   2. Put the board in its bootloader: **hold BOOT** (the blue button on the
+      back), **press and let go of RESET** (red), then let go of BOOT. The
+      CIRCUITPY drive goes away and a drive named **RP2350** appears. No
+      buttons? Over serial (below), press Ctrl-C, then Enter to get the `>>>`
+      prompt, and type
+      `import microcontroller; microcontroller.on_next_reset(microcontroller.RunMode.UF2); microcontroller.reset()`.
+      That works in safe mode too.
+   3. Copy the `.uf2` file onto the RP2350 drive (drag it in File Explorer).
+      The board restarts by itself when the copy finishes; CIRCUITPY comes back,
+      perhaps with a different letter. `boot_out.txt` now says 11.0.0. If
+      Windows says the copy didn't finish, that's the board restarting: check
+      `boot_out.txt`. (On Linux, run `sync` after the copy, so the whole file
+      is written before the board restarts.)
+
+5. **Deploy the game:**
+
+   ```
+   py Chapter_9\tools\deploy.py
+   ```
+
+   (No `py`? Use `python` instead. Or run `Chapter_9\tools\deploy.cmd`, which
+   picks whichever you have.) It finds the CIRCUITPY drive and starts with a line
+   naming the board, such as `deploy: board ws-07: Adafruit CircuitPython 11.0.0 on
+   ...`. It ends with `checked: the board's game files and art match the repo`
+   and `done`. If it can't find the drive, name it: `py Chapter_9\tools\deploy.py D:\`.
+
+6. **Wait a few seconds, then press RESET** (red). The ornament shows its
+   gift tag, then the title with the new version bottom right (`v1.3, cp11`).
+
+If something goes wrong:
+
+- **"no CIRCUITPY drive found":** the board isn't plugged in, the cable only
+  charges, or the board is in its bootloader (an RP2350 drive): press RESET.
+- **"several CIRCUITPY drives":** unplug the other boards, or name the drive.
+- **"isn't a CircuitPython drive":** the name given isn't the board's drive.
+  Use the drive letter itself, `D:\`, not a folder on it.
+- **A WARNING about missing libraries:** the board was never fully set up (see
+  [One-time setup](#one-time-setup)). Ask Chris.
+- **The screen stays dark, even after RESET or a charge:** the board may be in
+  **safe mode**, which doesn't run the game. Its serial output (below) says
+  `safe mode` and the reason; press Enter there if it shows nothing. ws-2, on
+  the 11.0.0 beta, did this on every start (`HARD_FAULT`, 2026-12-23), and
+  updating to 11.0.0 (step 4) fixed it. Plugging it into a charger doesn't
+  restart a board that has a battery: press RESET.
+
+**Helping with an AI assistant?** Point it at this section. The short version:
+on Windows use `deploy.py` (not `deploy.sh`, which is a bash wrapper for Macs);
+the drive is a letter like `D:\`, not `/Volumes/CIRCUITPY`; nothing needs
+installing; and nothing on the board needs editing by hand.
 
 ## What you should see
 
@@ -83,7 +232,22 @@ To check how screens look without deploying, `/usr/bin/python3
 Chapter_9/tools/preview.py` renders them to `Chapter_9/preview/*.png` (`contact.png`
 shows them all), using the game's real view code (`cd-342.25`).
 
-Serial (`screen /dev/tty.usbmodem*`) prints `Ch9 ready -- start: ... player=... free=N` at
+## Serial output
+
+The board prints what it's doing over USB serial. To read it:
+
+- **Mac:** `screen /dev/tty.usbmodem*`, and to quit, `Ctrl-A` then `k`.
+- **Linux:** `python3 -m serial.tools.miniterm /dev/serial/by-id/*RP2350* 115200`
+  (needs `pip install pyserial`, or `apt install python3-serial`), or
+  `screen` the same port.
+- **Windows:** install pyserial once (`py -m pip install pyserial`), find the
+  board's port with `py -m serial.tools.list_ports` (a `COM` number), then run
+  `py -m serial.tools.miniterm COM5 115200` with that number. To quit, press
+  `Ctrl-]`. PuTTY or Thonny work too.
+
+`Ctrl-C` stops the game and gives a `>>>` prompt; `Ctrl-D` restarts it.
+
+It prints `Ch9 ready -- v1.3 on 11.0.0  start: ... player=... free=N` at
 boot, `moved <dir> -> <room>` on each move, `tap in <room>: [...]` on each
 center tap, and a stats line every 10s: longest stalls in ms, IMU errors, touch
 connects/drops. `bus rebuild` lines mean the touch chip locked the I2C bus and
@@ -185,6 +349,7 @@ stats line adds how many reads the chip refused. See `game/touch_log.py`.
 
 ## Two boards
 
-With two boards plugged in, the second mounts as `CIRCUITPY 1`, and which is
-which depends on plug-in order. Check `DEVICE_ID` in each drive's `settings.toml`
-and pass the exact path.
+With two boards plugged in, a Mac mounts the second as `CIRCUITPY 1`, and Windows
+gives it the next drive letter. Which is which depends on plug-in order. `deploy.py`
+won't guess: check `DEVICE_ID` in each drive's `settings.toml` and pass the
+drive (`/Volumes/CIRCUITPY 1`, or `E:\`).

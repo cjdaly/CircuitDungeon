@@ -22,6 +22,12 @@ CIRCUITPY/
 
 ## One-time device setup
 
+On Windows the board's drive is a letter such as `D:\` rather than
+`/Volumes/CIRCUITPY`: use that wherever these steps say `/Volumes/CIRCUITPY`,
+and `py` for `python3`. Chapter 9's [`doc/DEPLOY.md`](../../Chapter_9/doc/DEPLOY.md)
+has the full Mac/Windows table, and its `tools/deploy.py` deploys the
+Chapter 9 game from either.
+
 1. **CircuitPython.** `downloads/adafruit-circuitpython-waveshare_rp2350_touch_lcd_1_28-en_US-10.2.1.uf2`,
    or a fresh build from <https://circuitpython.org/board/waveshare_rp2350_touch_lcd_1_28/>.
    Hold BOOT while plugging in (or double-tap RESET) to mount the `RP2350`
@@ -41,6 +47,7 @@ CIRCUITPY/
    find it:
    ```
    cp Chapter_8/vendor/qmi8658c.py /Volumes/CIRCUITPY/lib/
+   copy Chapter_8\vendor\qmi8658c.py D:\lib\        (Windows)
    ```
 4. **Device identity + battery info** (`cd-bp3.7`) — every unit gets a
    `DEVICE_ID` (Chris tells you which one when unboxing — `ws-1`, `ws-2`,
@@ -49,7 +56,9 @@ CIRCUITPY/
    ```
    Chapter_8/tools/set_device_config.py --id ws-01 \
        --battery-product adafruit-4236 --battery-mah 420
+   py Chapter_8\tools\set_device_config.py --id ws-01 --battery-product adafruit-4236 --battery-mah 420 D:\
    ```
+   (On Windows, name the drive at the end: the default is the Mac's path.)
    `settings.toml` is CircuitPython's own config file (read on-device with
    `os.getenv()`) and is never touched by `deploy.sh` — set once, survives
    every later code deploy. Check what's currently set on a unit with

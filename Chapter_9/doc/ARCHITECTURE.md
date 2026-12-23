@@ -97,7 +97,7 @@ escape.py, finale.py        cutscenes, written as beats (storyboard.py splices t
                             escape.bolt_at() is the bolt's route (cd-342.49)
 
 -- not the game --
-critter_demo.py, overlay_demo.py   look-tests (deploy.sh --demo)
+critter_demo.py, overlay_demo.py   look-tests (deploy.py --demo)
 touch_log.py                       diagnostic, TOUCH_LOG = "1"
 critter_candidates.py              GENERATED sprite index (tools/build_critter_candidates.py)
 ```
@@ -242,7 +242,7 @@ on a board:
 - **More stack, as a backstop**: `CIRCUITPY_PYSTACK_SIZE = 4096` in a
   board's `settings.toml` works on CP 10.3.1 (ws-1, 2026-11-22: the game
   survived `--depth 40` and ran out at 75, against 11 at the default). It
-  costs about 2.5 KB of RAM. `tools/deploy.sh` adds that line to a board's
+  costs about 2.5 KB of RAM. `tools/deploy.py` adds that line to a board's
   `settings.toml` when it's missing, so every deployed board has it. The
   game is still designed to the default 1536 bytes, which `test_frames.py`
   holds it to: the bigger stack is only margin.

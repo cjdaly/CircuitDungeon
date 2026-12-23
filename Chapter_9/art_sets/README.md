@@ -2,7 +2,7 @@
 
 Several versions of the room backdrops live here side by side, so they can be
 compared, on different boards at once if need be. A board only ever holds one:
-`deploy.sh --art-set NAME` puts that set on it as `/art/rooms/`, with
+`deploy.py --art-set NAME` puts that set on it as `/art/rooms/`, with
 `SET.txt` naming it, and the game prints it at start-up
 (`Ch9 ready -- ... art=NAME`). The game code doesn't know sets exist.
 
@@ -52,7 +52,7 @@ and that each file has a note in `set.json` saying where it came from.
 ```
 python3 Chapter_9/tools/art_set.py list                 # sets, how many rooms each
 python3 Chapter_9/tools/art_set.py show sdxl-repaint    # which rooms are its own
-Chapter_9/tools/deploy.sh --art-set sdxl-repaint        # put one on a board
+python3 Chapter_9/tools/deploy.py --art-set sdxl-repaint  # put one on a board (a plain deploy keeps the board's set)
 python3 Chapter_9/tools/provision.py ... --art-set drawn # new unit; recorded in units/<id>.json
 python3 Chapter_9/tools/art_set.py add sdxl-repaint "Sewing Nook" out.bmp --note "seed 2, strength 0.75"
 ```

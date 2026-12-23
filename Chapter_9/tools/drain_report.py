@@ -4,6 +4,7 @@
 
     python3 Chapter_9/tools/drain_report.py /dev/cu.usbmodemXXXX [--ratio 3] [--csv out.csv]
     python3 Chapter_9/tools/drain_report.py /dev/cu.usbmodemXXXX --clear
+    py Chapter_9\\tools\\drain_report.py COM5          (Windows: the board's COM port)
 
 Needs pyserial. Stops whatever the board is running (Ctrl-C) to reach the REPL;
 reset the board afterwards. The log (game/drain_log.py) lives in nvm, so it
