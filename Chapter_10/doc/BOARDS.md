@@ -13,10 +13,10 @@ below). A **second order** followed the same day: an ESP32-S3-Touch-LCD-2.8, two
 ESP32-S3-Touch-AMOLED-2.41s and a second AMOLED-1.75. Work on Chapter 10 is
 tracked in beads under the epic `cd-qmo` (label `ch10`).
 
-**Photos:** [`../pics/`](../pics/), one set per board from the unboxing on
-2026-12-13. Each file starts with the SKU on its box, e.g.
-`sku30697_lcd-2-1b-front-closeup.jpg`; `all-eight-boxes.jpg` shows the whole
-first order.
+**Photos:** [`../pics/`](../pics/), one set per board from the unboxings on
+2026-12-13 (first order) and 2026-12-24 (second order). Each file starts
+with the SKU on its box, e.g. `sku30697_lcd-2-1b-front-closeup.jpg`;
+`all-eight-boxes.jpg` shows the whole first order.
 
 ## Focus: the ESP32-S3 boards, Bluetooth and Wi-Fi
 
@@ -128,8 +128,12 @@ date are as checked on 2026-12-06.
   metal-cased sibling, the 1.75C, has its own board id
   (`waveshare_esp32_s3_amoled_175c`, 32 MB flash).
 - In the box (-B, photos `sku31262_*`): the board already fitted in its
-  protective case, and the speaker in a separate bag. The plain 31261 comes
-  without the case, with the speaker.
+  protective case, and the speaker in a separate bag.
+- In the box (plain 31261, photos `sku31261_*`, arrived 2026-12-24): the bare
+  board, no case, and the same speaker in its own bag, plus a clear plastic
+  box with a printed card. The 8-pin header is a female socket strip, already
+  soldered on. The back is marked BAT and SPK at the two plugs, and PWR and
+  BOOT at the side buttons.
 
 ### ESP32-S3-Touch-LCD-2.1 and 2.1B
 
@@ -349,7 +353,8 @@ and the radio's power draw are known.
 
 Settled by the unboxing photos (2026-12-13): the LCD-2's **-C** adds an OV5640
 camera; the **1.47-M** has its headers pre-soldered, as the C5's -M does; the
-AMOLED-1.75 **-B** ships in its protective case. See each board above.
+AMOLED-1.75 **-B** ships in its protective case. The plain 1.75 (2026-12-24)
+comes bare, with the 8-pin socket header already on. See each board above.
 
 Still to check on the boards:
 
