@@ -151,6 +151,11 @@ date are as checked on 2026-12-06.
 - In the box (photos `sku28169_*`, `sku30697_*`): the board and **three
   separate jumper cables**. The 2.1's board is marked **Rev2.0**; the 2.1B's
   marking is too small to read in the photos.
+- Both boxes hold the same three cables (`sku28169-30697_three-cables.jpg`).
+  Each has a small white plug at one end and loose female jumper sockets at
+  the other: a 12-wire one and two 4-wire ones. The 4-wire ones look made
+  for the sockets marked **I2C** and **UART** on the back of the board
+  (`sku28169_lcd-2-1-back-with-three-cables.jpg`); not tried yet.
 
 ### ESP32-S3-Touch-LCD-2 (ordered: -C)
 
