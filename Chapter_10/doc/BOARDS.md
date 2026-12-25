@@ -263,6 +263,25 @@ date are as checked on 2026-12-06.
   `KEY_BAT` / `BAT_CONTROL`; PWR and BOOT buttons. No audio.
 - SKUs: **30563 (plain) and 30589 (-B, with a protective case)**, one of each
   ordered. Same electronics, same firmware.
+- In the boxes (photos `sku30563_*`, `sku30589_*`, arrived 2026-12-24): the
+  board, two 4-wire cables (small white plug to female jumper sockets, like
+  two of the LCD-2.1's three), and a clear foam-lined storage box. No speaker,
+  as expected.
+- The plain 30563 comes bare, marked **Rev2.0**. On the back:
+  - a **2×17 female socket header** (34 pins) on the top edge;
+  - RTC, I2C and UART sockets and the BAT plug along the bottom, with the
+    USB-C port in the middle;
+  - RST, BOOT and PWR buttons down the right side, and CHG and PWR lights.
+- The -B 30589 comes fitted in a black case, with a "V2" sticker. The case's
+  back is a printed **board card** with the pinout and the chips:
+  - header, top row: G, 3V3, 3V3, 46, 45, 42, SCL, SDA, G, 3V3, RX, TX, EX7,
+    EX6, EX5, G, BAT;
+  - header, bottom row: G, 5V, 19, 20, 41, 40, 39, 38, 18, 8, 7, 6, 5, 4, 2,
+    1, G;
+  - I2C socket: GND, 3V3, SDA 47, SCL 48; UART socket: GND, 3V3, TX 43, RX 44;
+  - chips: ETA6098 charger ("PMIC"), QMI8658 IMU, PCF85063 RTC, **TCA9554**
+    I/O expander (EX5 to EX7 on the header), FT6336 touch, RM690B0 display;
+    16 MB flash, 8 MB PSRAM. All as above.
 
 ### ESP32-C5-LCD-1.47 (ordered: -M) — ruled out
 
