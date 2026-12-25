@@ -224,13 +224,26 @@ date are as checked on 2026-12-06.
   family, so it needs a new driver.
 - QMI8658 IMU (on its own I2C pins, `board.IMU_*`), PCF85063 RTC with a
   backup-battery header, microSD.
-- Speaker over I2S (PCM5101 decoder per Waveshare), with a 2030 speaker in the
-  box.
+- Speaker over I2S. Waveshare's page says PCM5101, but the chip on the board
+  reads **PCM5102A**. The board has a stereo speaker plug (L and R) and a
+  volume knob.
 - MX1.25 battery header with charging; battery voltage sense (`BAT_ADC`) and a
   battery power key with a power-hold line (`KEY_BAT`, `BAT_CONTROL`), like the
   1.69's.
 - SKU **27690** (with touch, ordered). There is also a version without touch,
   the ESP32-S3-LCD-2.8.
+- In the box (photos `sku27690_*`, arrived 2026-12-24): the board, **two
+  speakers** wired to one plug, a clear plastic storage box lined with foam,
+  and three cables that look the same as the LCD-2.1's (a 12-wire one and two
+  4-wire ones, see `sku28169-30697_three-cables.jpg`).
+- The board is marked **Rev1.1** and has a "V2" sticker. On the back:
+  - a 12-pin socket on the top edge marked GND, VBUS, D-, D+, GND, 3V3, SCL,
+    SDA, TXD, RXD, IO18, IO15;
+  - 4-pin I2C (GND, 3V3, SDA, SCL) and UART (GND, 3V3, TXD, RXD) sockets;
+  - BAT, RTC and Speaker plugs along the bottom edge;
+  - BAT_PWR, RESET and BOOT buttons.
+- None of the chips in the photos is marked as the touch chip, so CST328 or
+  CST3530 is still to check.
 
 ### ESP32-S3-Touch-AMOLED-2.41 and -B (2nd order)
 
@@ -359,7 +372,8 @@ comes bare, with the 8-pin socket header already on. See each board above.
 Still to check on the boards:
 
 - Confirm the S3 1.47 has no battery header.
-- The LCD-2.8's touch chip (CST328 or CST3530), when it arrives.
+- The LCD-2.8's touch chip (CST328 or CST3530): not visible in the unboxing
+  photos, so check with an I2C scan or from the firmware.
 - The 2.1B's board revision (the 2.1 is Rev2.0).
 - Each battery header's polarity, from the silkscreen or the schematic, before
   any battery goes near it: see [Batteries](#batteries).
